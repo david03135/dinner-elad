@@ -868,10 +868,6 @@ body {
 <div class="studio-beams"></div>
 
 <div class="top-controls">
-  <button class="ctrl-btn" id="localVideoLoadBtn" title="טען קובץ מצגת מקומי (Offline)" aria-label="טען מצגת מקומית">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><polygon points="10 7 15 10 10 13 10 7" fill="currentColor" stroke="none"/></svg>
-  </button>
-  <input type="file" id="screenLocalVideoInput" accept="video/*" style="display:none;">
   <button class="ctrl-btn" id="scrollToggleBtn" aria-label="גלילה">
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
   </button>
@@ -981,9 +977,8 @@ body {
     <div class="presentation-frame-inner" id="presentationFrameInner">
       <video id="presentationVideo" class="presentation-video" playsinline preload="auto"></video>
       <div class="presentation-status-msg" id="presentationStatusMsg">
-        <div style="font-size:1.5rem; font-weight:900;">ממתין לקובץ מצגת מקומי במחשב זה</div>
-        <div style="font-size:1rem; color:var(--stone-cream); max-width:440px;">במצב Offline יש לטעון את קובץ הווידאו בדשבורד הניהול או בלחיצה על הכפתור למטה</div>
-        <button type="button" id="overlayPickLocalBtn" style="padding:10px 22px; border-radius:10px; border:1px solid var(--gold-main); background:linear-gradient(135deg, var(--gold-bright), var(--gold-main)); color:#0b132b; font-weight:800; font-family:inherit; font-size:1rem; cursor:pointer;">בחר קובץ מצגת מהמחשב</button>
+        <div style="font-size:1.5rem; font-weight:900;">ממתין לטעינת המצגת מהדשבורד</div>
+        <div style="font-size:1rem; color:var(--stone-cream); max-width:440px;">בחר את קובץ הווידאו בלשונית "הקרנת מצגת / וידאו" בדשבורד הניהול</div>
       </div>
     </div>
   </div>
@@ -1041,15 +1036,14 @@ const DisplayApp = (() => {
 
   function cacheDom() {
     [
-      'customBgLayer', 'localVideoLoadBtn', 'screenLocalVideoInput',
-      'scrollToggleBtn', 'soundToggleBtn', 'soundIconOn', 'soundIconOff',
+      'customBgLayer', 'scrollToggleBtn', 'soundToggleBtn', 'soundIconOn', 'soundIconOff',
       'fullscreenBtn', 'totalPledgedDisplay', 'mainProgressBar', 'percentDisplay',
       'globalGoalDisplay', 'rightWingViewport', 'rightWingTrack', 'leftWingViewport',
       'leftWingTrack', 'rank1Name', 'rank1Amount', 'rank1Note', 'centerCampaignLogo',
       'centerFallbackEmblem', 'eventTitle', 'eventSubtitle', 'pledgersCount',
       'remainingGoalDisplay', 'latestPledgerCard', 'latestName', 'latestAmount', 'latestNote',
       'presentationOverlay', 'presentationFrameOuter', 'presentationFrameInner',
-      'presentationVideo', 'presentationStatusMsg', 'overlayPickLocalBtn',
+      'presentationVideo', 'presentationStatusMsg',
       'confettiCanvas', 'popupOverlay', 'popupBrickCard', 'popupLogo',
       'popupBadge', 'popupTitle', 'popupAmount', 'popupNote', 'customFontStyle'
     ].forEach(id => {
@@ -1071,39 +1065,50 @@ const DisplayApp = (() => {
     });
   }
 
-  async function saveLocalMediaBlob(blob) {
-    const db = await openMediaDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(blob, 'active_presentation');
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  }
-
   async function loadLocalMediaBlob() {
-    const db = await openMediaDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get('active_presentation');
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => reject(req.error);
-    });
+    try {
+      const db = await openMediaDb();
+      return new Promise(resolve => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get('active_presentation');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch (e) {
+      return null;
+    }
   }
 
   function fitVideoFrameToAspect() {
-    const v = dom.presentationVideo;
-    if (!v || !v.videoWidth || !v.videoHeight) return;
-    const vw = v.videoWidth;
-    const vh = v.videoHeight;
+    const vid = dom.presentationVideo;
+    if (!vid || !vid.videoWidth || !vid.videoHeight) return;
+    const ratio = vid.videoWidth / vid.videoHeight;
     const maxW = window.innerWidth * 0.945;
     const maxH = window.innerHeight * 0.945;
-    const scale = Math.min(maxW / vw, maxH / vh);
-    v.style.width = `${Math.round(vw * scale)}px`;
-    v.style.height = `${Math.round(vh * scale)}px`;
+    let targetW = maxW;
+    let targetH = targetW / ratio;
+    if (targetH > maxH) {
+      targetH = maxH;
+      targetW = targetH * ratio;
+    }
+    vid.style.width = `${Math.round(targetW)}px`;
+    vid.style.height = `${Math.round(targetH)}px`;
   }
 
-  async function syncMediaState(media) {
+  function broadcastPlaybackTelemetry() {
+    if (!state.broadcastChannel || !dom.presentationVideo) return;
+    const vid = dom.presentationVideo;
+    if (!isNaN(vid.duration) && vid.duration > 0) {
+      state.broadcastChannel.postMessage({
+        type: 'playback_telemetry',
+        currentTime: vid.currentTime,
+        duration: vid.duration,
+        paused: vid.paused
+      });
+    }
+  }
+
+  async function syncPresentationState(media, forceLocalReload = false) {
     if (!media || typeof media !== 'object') return;
     state.allowPopupsOverVideo = media.allowPopupsOverVideo !== false;
 
@@ -1118,37 +1123,32 @@ const DisplayApp = (() => {
     }
 
     const sourceType = media.sourceType || 'local';
-    const srcKey = sourceType === 'online' ? `online:${media.url || ''}` : 'local:indexeddb';
-
-    if (srcKey !== state.appliedMediaSrcKey) {
-      state.appliedMediaSrcKey = srcKey;
+    if (sourceType === 'online') {
+      const url = String(media.url || '').trim();
+      if (!url) {
+        dom.presentationStatusMsg.style.display = 'flex';
+        return;
+      }
       dom.presentationStatusMsg.style.display = 'none';
-
-      if (sourceType === 'online' && media.url) {
-        dom.presentationVideo.src = media.url;
+      if (state.appliedMediaSrcKey !== `online:${url}`) {
+        state.appliedMediaSrcKey = `online:${url}`;
+        dom.presentationVideo.src = url;
         dom.presentationVideo.load();
-      } else {
-        try {
-          const blob = await loadLocalMediaBlob();
-          if (blob) {
-            if (state.localObjectUrl) URL.revokeObjectURL(state.localObjectUrl);
-            state.localObjectUrl = URL.createObjectURL(blob);
-            dom.presentationVideo.src = state.localObjectUrl;
-            dom.presentationVideo.load();
-          } else {
-            dom.presentationVideo.removeAttribute('src');
-            dom.presentationStatusMsg.style.display = 'flex';
-          }
-        } catch (e) {
+      }
+    } else {
+      if (forceLocalReload || !state.appliedMediaSrcKey.startsWith('local:')) {
+        const record = await loadLocalMediaBlob();
+        if (record && record.blob) {
+          if (state.localObjectUrl) URL.revokeObjectURL(state.localObjectUrl);
+          state.localObjectUrl = URL.createObjectURL(record.blob);
+          state.appliedMediaSrcKey = `local:${record.updatedAt || Date.now()}`;
+          dom.presentationVideo.src = state.localObjectUrl;
+          dom.presentationVideo.load();
+          dom.presentationStatusMsg.style.display = 'none';
+        } else {
           dom.presentationStatusMsg.style.display = 'flex';
         }
       }
-    }
-
-    const cmdId = Number(media.commandId) || 0;
-    const isNewCommand = cmdId > state.lastMediaCommandId;
-    if (isNewCommand) {
-      state.lastMediaCommandId = cmdId;
     }
 
     if (typeof media.volume === 'number') {
@@ -1156,27 +1156,25 @@ const DisplayApp = (() => {
     }
     dom.presentationVideo.muted = Boolean(media.muted) || !state.soundEnabled;
 
-    if (isNewCommand && media.seekTo !== null && media.seekTo !== undefined && !isNaN(Number(media.seekTo))) {
-      const targetTime = Math.max(0, Number(media.seekTo));
-      if (isFinite(dom.presentationVideo.duration)) {
-        dom.presentationVideo.currentTime = Math.min(dom.presentationVideo.duration, targetTime);
-      } else {
-        dom.presentationVideo.currentTime = targetTime;
+    const cmdId = Number(media.commandId) || 0;
+    if (cmdId > state.lastMediaCommandId) {
+      state.lastMediaCommandId = cmdId;
+      if (typeof media.seekTo === 'number' && !isNaN(media.seekTo)) {
+        dom.presentationVideo.currentTime = Math.max(0, media.seekTo);
+      } else if (typeof media.seekDelta === 'number' && !isNaN(media.seekDelta)) {
+        dom.presentationVideo.currentTime = Math.max(0, dom.presentationVideo.currentTime + media.seekDelta);
       }
-    }
-
-    if (isNewCommand && typeof media.seekDelta === 'number' && media.seekDelta !== 0) {
-      const nextTime = Math.max(0, (dom.presentationVideo.currentTime || 0) + media.seekDelta);
-      dom.presentationVideo.currentTime = isFinite(dom.presentationVideo.duration)
-        ? Math.min(dom.presentationVideo.duration, nextTime)
-        : nextTime;
     }
 
     if (media.playing) {
       if (dom.presentationVideo.paused && dom.presentationVideo.src) {
         dom.presentationVideo.play().catch(() => {
           dom.presentationVideo.muted = true;
-          dom.presentationVideo.play().catch(() => {});
+          dom.presentationVideo.play().then(() => {
+            if (!media.muted && state.soundEnabled) {
+              setTimeout(() => { dom.presentationVideo.muted = false; }, 150);
+            }
+          }).catch(() => {});
         });
       }
     } else if (!dom.presentationVideo.paused) {
@@ -1184,24 +1182,15 @@ const DisplayApp = (() => {
     }
   }
 
-  function broadcastPlaybackTelemetry() {
-    if (!state.broadcastChannel || !dom.presentationVideo) return;
-    state.broadcastChannel.postMessage({
-      type: 'video_telemetry',
-      currentTime: dom.presentationVideo.currentTime || 0,
-      duration: isFinite(dom.presentationVideo.duration) ? dom.presentationVideo.duration : 0,
-      paused: dom.presentationVideo.paused
-    });
-  }
-
   function updateResponsiveLayout() {
     const w = window.innerWidth;
     const h = Math.max(1, window.innerHeight);
     const ratio = w / h;
+
     let cols = 2;
     if (ratio >= 2.15 && w >= 1200) {
       cols = 3;
-    } else if (ratio < 1.15 || w < 980) {
+    } else if (ratio < 1.15 || w < 900) {
       cols = 1;
     }
     document.documentElement.style.setProperty('--wing-cols', String(cols));
@@ -1323,20 +1312,16 @@ const DisplayApp = (() => {
         dom.centerCampaignLogo.onerror = () => {
           dom.centerCampaignLogo.style.display = 'none';
           dom.centerFallbackEmblem.style.display = 'block';
+          dom.popupLogo.style.display = 'none';
         };
         dom.centerCampaignLogo.onload = () => {
           dom.centerCampaignLogo.style.display = 'block';
           dom.centerFallbackEmblem.style.display = 'none';
         };
         dom.centerCampaignLogo.src = logoUrl;
-
-        dom.popupLogo.onerror = () => {
-          dom.popupLogo.style.display = 'none';
-        };
-        dom.popupLogo.onload = () => {
-          dom.popupLogo.style.display = 'block';
-        };
+        dom.popupLogo.onerror = () => { dom.popupLogo.style.display = 'none'; };
         dom.popupLogo.src = logoUrl;
+        dom.popupLogo.style.display = 'block';
       } else {
         dom.centerCampaignLogo.removeAttribute('src');
         dom.centerCampaignLogo.style.display = 'none';
@@ -1449,40 +1434,35 @@ const DisplayApp = (() => {
     state.confettiRafId = requestAnimationFrame(frame);
   }
 
-  function updateLatestPledgerCard(item, pulse = false) {
+  function renderLatestPledgerBox(item, withArrivePulse = false) {
     if (!item) {
       dom.latestName.textContent = 'ממתין להתחייבות';
       dom.latestAmount.textContent = '₪0';
       dom.latestNote.style.display = 'none';
       return;
     }
-
     dom.latestName.textContent = item.name || '';
-    if (Number(item.pledged || 0) > 0) {
-      dom.latestAmount.style.display = 'inline';
-      dom.latestAmount.textContent = formatILS(item.pledged);
-    } else {
-      dom.latestAmount.style.display = 'none';
-    }
-
+    dom.latestAmount.textContent = formatILS(item.pledged || 0);
     if (item.note) {
       dom.latestNote.style.display = 'inline';
       dom.latestNote.textContent = '• ' + item.note;
     } else {
       dom.latestNote.style.display = 'none';
     }
-
-    if (pulse) {
+    if (withArrivePulse) {
       dom.latestPledgerCard.classList.remove('pulse-arrive');
       void dom.latestPledgerCard.offsetWidth;
       dom.latestPledgerCard.classList.add('pulse-arrive');
     }
   }
 
-  function shrinkPopupToLatestCard(popup) {
+  function shrinkPopupIntoLatestCard() {
     const card = dom.popupBrickCard;
     const target = dom.latestPledgerCard;
-    if (!card || !target) return;
+    if (!card || !target) {
+      dom.popupOverlay.classList.remove('active', 'shrinking-to-target');
+      return;
+    }
 
     const cardRect = card.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
@@ -1492,28 +1472,22 @@ const DisplayApp = (() => {
     const targetCenterX = targetRect.left + targetRect.width / 2;
     const targetCenterY = targetRect.top + targetRect.height / 2;
 
-    const dx = targetCenterX - cardCenterX;
-    const dy = targetCenterY - cardCenterY;
-    const scaleX = Math.max(0.22, targetRect.width / Math.max(1, cardRect.width));
-    const scaleY = Math.max(0.22, targetRect.height / Math.max(1, cardRect.height));
+    const deltaX = targetCenterX - cardCenterX;
+    const deltaY = targetCenterY - cardCenterY;
+    const scaleX = Math.max(0.25, targetRect.width / Math.max(1, cardRect.width));
+    const scaleY = Math.max(0.25, targetRect.height / Math.max(1, cardRect.height));
     const targetScale = Math.min(scaleX, scaleY);
 
     dom.popupOverlay.classList.add('shrinking-to-target');
-    card.style.transform = `translate(${dx}px, ${dy}px) scale(${targetScale})`;
+    card.style.transform = `translate(${deltaX}px, ${deltaY}px) scale(${targetScale})`;
 
     state.shrinkTimeout = setTimeout(() => {
       dom.popupOverlay.classList.remove('active', 'shrinking-to-target');
       card.style.transform = '';
-
-      if (popup && popup.type !== 'custom') {
-        const arrivingItem = state.latestPledger || {
-          name: popup.title,
-          pledged: popup.amount,
-          note: popup.note
-        };
-        updateLatestPledgerCard(arrivingItem, true);
+      if (state.latestPledger) {
+        renderLatestPledgerBox(state.latestPledger, true);
       }
-    }, 720);
+    }, 700);
   }
 
   function showPopup(popup) {
@@ -1538,10 +1512,10 @@ const DisplayApp = (() => {
 
     const durationMs = (popup.duration || 7) * 1000;
     playCelebrationChime();
-    launchConfetti(durationMs);
+    launchConfetti(Math.min(durationMs, 5500));
 
     state.popupTimeout = setTimeout(() => {
-      shrinkPopupToLatestCard(popup);
+      shrinkPopupIntoLatestCard();
     }, durationMs);
   }
 
@@ -1562,7 +1536,7 @@ const DisplayApp = (() => {
 
   function renderState(data) {
     applyBranding(data);
-    syncMediaState(data.media);
+    syncPresentationState(data.media, false);
     dom.eventTitle.textContent = data.title || 'קרן הבניין • והראנו בבנינו';
     dom.eventSubtitle.textContent = data.subtitle || '';
 
@@ -1598,12 +1572,11 @@ const DisplayApp = (() => {
       dom.rank1Note.style.display = 'none';
     }
 
-    const latestByTime = [...activePledgers].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0] || null;
-    state.latestPledger = latestByTime;
-
-    const popupCurrentlyOpen = dom.popupOverlay.classList.contains('active');
-    if (!popupCurrentlyOpen) {
-      updateLatestPledgerCard(latestByTime, false);
+    const sortedByLatest = [...activePledgers].sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+    const newest = sortedByLatest[0] || null;
+    state.latestPledger = newest;
+    if (!dom.popupOverlay.classList.contains('active')) {
+      renderLatestPledgerBox(newest, false);
     }
 
     const newHash = JSON.stringify(activePledgers.map(p => [p.code, p.name, p.pledged, p.note]));
@@ -1625,13 +1598,15 @@ const DisplayApp = (() => {
     }
 
     if (data.popup && data.popup.id && data.popup.title) {
-      const incomingId = Number(data.popup.id);
+      const incomingId = Number(data.popup.id) || 0;
       if (incomingId > state.lastPopupId) {
         state.lastPopupId = incomingId;
-        localStorage.setItem(LAST_POPUP_STORAGE_KEY, String(incomingId));
-        const ageSec = Math.abs(Math.floor(Date.now() / 1000) - (Number(data.popup.timestamp) || 0));
-        const videoBlockingPopup = dom.presentationOverlay.classList.contains('active') && !state.allowPopupsOverVideo;
-        if (ageSec < 120 && !videoBlockingPopup) {
+        try {
+          localStorage.setItem(LAST_POPUP_STORAGE_KEY, String(incomingId));
+        } catch (e) {}
+        const ageSec = Math.floor(Date.now() / 1000) - (Number(data.popup.timestamp) || 0);
+        const videoBlocking = dom.presentationOverlay.classList.contains('active') && !state.allowPopupsOverVideo;
+        if (ageSec < 120 && !videoBlocking) {
           showPopup(data.popup);
         }
       }
@@ -1647,22 +1622,6 @@ const DisplayApp = (() => {
   }
 
   function bindEvents() {
-    dom.localVideoLoadBtn.addEventListener('click', () => dom.screenLocalVideoInput.click());
-    dom.overlayPickLocalBtn.addEventListener('click', () => dom.screenLocalVideoInput.click());
-
-    dom.screenLocalVideoInput.addEventListener('change', async e => {
-      const file = e.target.files[0];
-      e.target.value = '';
-      if (!file) return;
-      await saveLocalMediaBlob(file);
-      state.appliedMediaSrcKey = '';
-      dom.presentationStatusMsg.style.display = 'none';
-      if (state.localObjectUrl) URL.revokeObjectURL(state.localObjectUrl);
-      state.localObjectUrl = URL.createObjectURL(file);
-      dom.presentationVideo.src = state.localObjectUrl;
-      dom.presentationVideo.load();
-    });
-
     dom.presentationVideo.addEventListener('loadedmetadata', fitVideoFrameToAspect);
     dom.presentationVideo.addEventListener('timeupdate', broadcastPlaybackTelemetry);
     dom.presentationVideo.addEventListener('play', broadcastPlaybackTelemetry);
@@ -1670,15 +1629,21 @@ const DisplayApp = (() => {
 
     if ('BroadcastChannel' in window) {
       state.broadcastChannel = new BroadcastChannel('dinner_media_channel');
-      state.broadcastChannel.onmessage = ev => {
-        const msg = ev.data || {};
+      state.broadcastChannel.onmessage = e => {
+        const msg = e.data || {};
         if (msg.type === 'local_file_updated') {
-          state.appliedMediaSrcKey = '';
-          if (dom.presentationOverlay.classList.contains('active')) {
-            syncMediaState({ active: true, sourceType: 'local', playing: false });
-          }
-        } else if (msg.type === 'media_control' && msg.media) {
-          syncMediaState(msg.media);
+          syncPresentationState({ active: true, sourceType: 'local', playing: false }, true);
+        } else if (msg.type === 'media_command' && msg.media) {
+          syncPresentationState(msg.media, false);
+        } else if (msg.type === 'seek_relative' && dom.presentationVideo.src) {
+          dom.presentationVideo.currentTime = Math.max(0, dom.presentationVideo.currentTime + (Number(msg.delta) || 0));
+        } else if (msg.type === 'seek_absolute' && dom.presentationVideo.src) {
+          dom.presentationVideo.currentTime = Math.max(0, Number(msg.time) || 0);
+        } else if (msg.type === 'volume_change') {
+          dom.presentationVideo.volume = Math.max(0, Math.min(1, Number(msg.volume)));
+          dom.presentationVideo.muted = Boolean(msg.muted);
+        } else if (msg.type === 'mute_toggle') {
+          dom.presentationVideo.muted = Boolean(msg.muted);
         }
       };
     }

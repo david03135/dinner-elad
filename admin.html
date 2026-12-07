@@ -849,7 +849,75 @@ const AdminApp = (() => {
       dom[id] = document.getElementById(id);
     });
   }
-// ... existing code ... -->
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  function sortByCode(list) {
+    return [...list].sort((a, b) =>
+      String(a.code).localeCompare(String(b.code), undefined, { numeric: true })
+    );
+  }
+
+  function findPledgerByCode(code) {
+    return (state.data?.pledgers || []).find(p => String(p.code) === String(code));
+  }
+
+  function showToast(msg) {
+    dom.toast.textContent = msg;
+    dom.toast.classList.add('show');
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => dom.toast.classList.remove('show'), 2800);
+  }
+
+  function openMediaDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveLocalMediaBlob(file) {
+    const db = await openMediaDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put({ blob: file, name: file.name, updatedAt: Date.now() }, 'active_presentation');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function loadLocalMediaMeta() {
+    try {
+      const db = await openMediaDb();
+      return new Promise(resolve => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get('active_presentation');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function formatSeconds(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
   async function apiCall(payload) {
     const res = await fetch(API_URL, {
       method: 'POST',
@@ -888,6 +956,10 @@ const AdminApp = (() => {
       dom.loginBox.style.display = 'none';
       dom.adminApp.style.display = 'flex';
       applyData(res.data);
+      const localMeta = await loadLocalMediaMeta();
+      if (localMeta && localMeta.name) {
+        dom.localMediaFileStatus.textContent = `קובץ שמור במחשב: ${localMeta.name}`;
+      }
     } catch (e) {
       sessionStorage.removeItem(STORAGE_KEY);
       dom.loginErr.textContent = e.message;
@@ -895,7 +967,842 @@ const AdminApp = (() => {
       dom.loginSubmitBtn.disabled = false;
     }
   }
-// ... existing code ... -->
+
+  function applyData(data) {
+    state.data = data;
+    dom.setTitle.value = data.title || '';
+    dom.setSubtitle.value = data.subtitle || '';
+    dom.setGlobalGoal.value = data.globalGoal || 0;
+    dom.setPrimaryColor.value = data.primaryColor || '#0d1936';
+    dom.setAccentColor.value = data.accentColor || '#d4af37';
+    dom.setLogoUrl.value = data.logoUrl || '';
+    updateLogoPreview();
+
+    const media = data.media || {};
+    dom.mediaSourceType.value = media.sourceType || 'local';
+    toggleMediaSourceBoxes();
+    if (media.sourceType === 'online' && media.url) {
+      dom.onlineMediaUrlInput.value = media.url;
+    }
+    dom.mediaAllowPopups.checked = media.allowPopupsOverVideo !== false;
+    const vol = typeof media.volume === 'number' ? media.volume : 1;
+    dom.mediaVolumeSlider.value = vol;
+    dom.mediaVolPct.textContent = `${Math.round(vol * 100)}%`;
+    dom.mediaStateLabel.textContent = media.active
+      ? (media.playing ? 'מצב: מוקרן כעת על המסך הראשי (מתנגן)' : 'מצב: מוקרן על המסך הראשי (מושהה)')
+      : 'מצב: מוסתר';
+
+    const list = data.pledgers || [];
+    const total = list.reduce((s, p) => s + Number(p.pledged || 0), 0);
+    const activeCount = list.filter(p => Number(p.pledged || 0) > 0).length;
+    dom.liveSummaryBadge.textContent = `סה״כ: ₪${Math.round(total).toLocaleString('he-IL')} (${activeCount} פעילים מתוך ${list.length})`;
+
+    filterFundraiserSelect();
+    renderGoalsTable();
+    renderFundraisersTable();
+  }
+
+  function toggleMediaSourceBoxes() {
+    const isLocal = dom.mediaSourceType.value === 'local';
+    dom.localMediaBox.style.display = isLocal ? 'block' : 'none';
+    dom.onlineMediaBox.style.display = isLocal ? 'none' : 'block';
+  }
+
+  function sendLocalBroadcast(msg) {
+    if (state.mediaChannel) {
+      state.mediaChannel.postMessage(msg);
+    }
+  }
+
+  async function sendMediaControl(partialMedia, toastText) {
+    const current = state.data?.media || {};
+    const merged = {
+      active: Boolean(current.active),
+      sourceType: dom.mediaSourceType.value,
+      url: dom.mediaSourceType.value === 'online' ? dom.onlineMediaUrlInput.value.trim() : '',
+      playing: Boolean(current.playing),
+      volume: Number(dom.mediaVolumeSlider.value),
+      muted: Boolean(current.muted),
+      allowPopupsOverVideo: dom.mediaAllowPopups.checked,
+      seekTo: null,
+      ...partialMedia
+    };
+
+    sendLocalBroadcast({ type: 'media_command', media: merged });
+
+    try {
+      const res = await apiCall({ action: 'control_media', media: merged });
+      applyData(res.data);
+      if (toastText) showToast(toastText);
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  async function handleLocalMediaPicked(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    try {
+      dom.localMediaFileStatus.textContent = 'טוען קובץ לזיכרון המקומי...';
+      await saveLocalMediaBlob(file);
+      dom.localMediaFileStatus.textContent = `מוכן לשידור Offline: ${file.name}`;
+      sendLocalBroadcast({ type: 'local_file_updated', name: file.name, updatedAt: Date.now() });
+      showToast('הקובץ נטען למחשב בהצלחה!');
+    } catch (e) {
+      dom.localMediaFileStatus.textContent = 'שגיאה בשמירת הקובץ המקומי';
+      showToast('שגיאה בטעינת הקובץ: ' + e.message);
+    }
+  }
+
+  async function handleOnlineMediaUpload(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    try {
+      showToast('מעלה וידאו לענן R2, נא להמתין...');
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'X-Action': 'upload_media_binary',
+          'X-Admin-Password': state.adminPass,
+          'X-File-Name': encodeURIComponent(file.name),
+          'Content-Type': file.type || 'video/mp4'
+        },
+        body: file
+      });
+      const text = await res.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (err) {
+        throw new Error('השרת החזיר תגובה לא תקינה בעת העלאת הווידאו');
+      }
+      if (!res.ok || json.status !== 'ok') {
+        throw new Error(json.message || 'שגיאה בהעלאת הווידאו לענן');
+      }
+      applyData(json.data);
+      showToast('הווידאו הועלה לענן R2 בהצלחה!');
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  function switchTab(tabId) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === tabId);
+    });
+    const target = document.getElementById(tabId);
+    if (target) target.classList.add('active');
+  }
+
+  function previewFastCode() {
+    const code = dom.fastCodeInput.value.trim();
+    if (!code) {
+      dom.fastCodeStatus.textContent = 'הקלד מספר מתרים ולחץ Enter למעבר מהיר לסכום';
+      dom.fastCodeStatus.style.color = 'var(--gold-light)';
+      return;
+    }
+    const match = findPledgerByCode(code);
+    if (match) {
+      dom.fastCodeStatus.textContent = `נמצא: ${match.name} (יעד נוכחי: ₪${Number(match.pledged || 0).toLocaleString('he-IL')}) — לחץ Enter`;
+      dom.fastCodeStatus.style.color = 'var(--success)';
+    } else {
+      dom.fastCodeStatus.textContent = `מספר מתרים "${code}" לא נמצא במאגר`;
+      dom.fastCodeStatus.style.color = '#fca5a5';
+    }
+  }
+
+  function handleFastCodeEnter(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const code = dom.fastCodeInput.value.trim();
+    if (!code) return;
+    const match = findPledgerByCode(code);
+    if (!match) {
+      showToast(`לא נמצא מתרים עם מספר ${code}`);
+      return;
+    }
+    dom.searchFundraiserInput.value = '';
+    filterFundraiserSelect();
+    dom.pledgeSelect.value = String(match.code);
+    onSelectFundraiserChange();
+    dom.pledgeAmount.focus();
+    dom.pledgeAmount.select();
+  }
+
+  function filterFundraiserSelect() {
+    const q = dom.searchFundraiserInput.value.trim().toLowerCase();
+    const currentVal = dom.pledgeSelect.value;
+    const sorted = sortByCode(state.data?.pledgers || []);
+
+    const filtered = sorted.filter(p =>
+      String(p.code).toLowerCase().includes(q) ||
+      String(p.name).toLowerCase().includes(q)
+    );
+
+    dom.pledgeSelect.innerHTML = '<option value="">-- בחר מתרים --</option>' +
+      filtered.map(p =>
+        `<option value="${escapeHtml(p.code)}">[${escapeHtml(p.code)}] ${escapeHtml(p.name)} (נוכחי: ₪${Number(p.pledged || 0).toLocaleString('he-IL')})</option>`
+      ).join('');
+
+    if (currentVal && filtered.some(p => String(p.code) === currentVal)) {
+      dom.pledgeSelect.value = currentVal;
+    }
+  }
+
+  function onSelectFundraiserChange() {
+    const p = findPledgerByCode(dom.pledgeSelect.value);
+    if (!p) return;
+    dom.fastCodeInput.value = p.code;
+    previewFastCode();
+    dom.pledgeNote.value = p.note || '';
+    dom.pledgeAmount.value = dom.pledgeMode.value === 'set' ? (p.pledged || 0) : '';
+  }
+
+  function renderGoalsTable() {
+    const q = dom.tableSearchGoals.value.trim().toLowerCase();
+    const list = [...(state.data?.pledgers || [])]
+      .filter(p => String(p.code).toLowerCase().includes(q) || String(p.name).toLowerCase().includes(q))
+      .sort((a, b) => Number(b.pledged || 0) - Number(a.pledged || 0));
+
+    if (list.length === 0) {
+      dom.goalsTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted);">לא נמצאו מתרימים</td></tr>';
+      return;
+    }
+
+    dom.goalsTableBody.innerHTML = list.map(p => {
+      const val = Number(p.pledged || 0);
+      const isVisible = val > 0;
+      return `
+        <tr data-code="${escapeHtml(p.code)}">
+          <td><span class="code-pill">${escapeHtml(p.code)}</span></td>
+          <td><strong>${escapeHtml(p.name)}</strong></td>
+          <td style="color:${isVisible ? 'var(--gold-light)' : 'var(--muted)'}; font-weight:800;">₪${val.toLocaleString('he-IL')}</td>
+          <td style="color:var(--muted); font-size:0.9rem;">${escapeHtml(p.note || '-')}</td>
+          <td>${isVisible ? '<span class="status-active">מוצג במסך</span>' : '<span class="status-zero">מוסתר (0)</span>'}</td>
+          <td>
+            <div class="quick-actions">
+              <button type="button" class="btn btn-outline btn-sm" data-action="select-goal">עדכן יעד</button>
+              ${isVisible ? '<button type="button" class="btn btn-danger btn-sm" data-action="zero-goal">אפס ל-0</button>' : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function selectForUpdate(code) {
+    dom.searchFundraiserInput.value = '';
+    filterFundraiserSelect();
+    dom.pledgeSelect.value = code;
+    onSelectFundraiserChange();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    dom.pledgeAmount.focus();
+  }
+
+  async function resetToZero(code) {
+    const p = findPledgerByCode(code);
+    if (!p) return;
+    try {
+      const res = await apiCall({
+        action: 'update_pledge',
+        code,
+        mode: 'set',
+        amount: 0,
+        note: '',
+        clearNote: true,
+        triggerPopup: false
+      });
+      applyData(res.data);
+      showToast(`היעד של ${p.name} אופס ל-0`);
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  async function submitPledgeUpdate() {
+    const code = dom.pledgeSelect.value;
+    if (!code) {
+      showToast('נא לבחור מתרים מהרשימה או להזין מספר מתרים וללחוץ Enter');
+      return;
+    }
+    const amount = Number(dom.pledgeAmount.value);
+    if (isNaN(amount) || amount < 0) {
+      showToast('נא להזין סכום תקין');
+      return;
+    }
+
+    try {
+      const res = await apiCall({
+        action: 'update_pledge',
+        code,
+        mode: dom.pledgeMode.value,
+        amount,
+        note: dom.pledgeNote.value.trim(),
+        triggerPopup: dom.pledgeTriggerPopup.checked
+      });
+      applyData(res.data);
+      dom.pledgeAmount.value = '';
+      dom.fastCodeInput.value = '';
+      previewFastCode();
+      dom.fastCodeInput.focus();
+      showToast('היעד האישי עודכן בהצלחה!');
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  async function sendManualPopup() {
+    const title = dom.popTitle.value.trim();
+    if (!title) {
+      showToast('נא להזין כותרת לפופ-אפ');
+      return;
+    }
+    try {
+      const res = await apiCall({
+        action: 'trigger_popup',
+        title,
+        amount: Number(dom.popAmount.value) || 0,
+        note: dom.popNote.value.trim(),
+        duration: Number(dom.popDuration.value) || 8
+      });
+      applyData(res.data);
+      showToast('הפופ-אפ שוגר למסך הראשי!');
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  function renderFundraisersTable() {
+    const q = dom.tableSearchFr.value.trim().toLowerCase();
+    const list = sortByCode(state.data?.pledgers || [])
+      .filter(p => String(p.code).toLowerCase().includes(q) || String(p.name).toLowerCase().includes(q));
+
+    if (list.length === 0) {
+      dom.fundraisersTableBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--muted);">אין מתרימים במאגר</td></tr>';
+      return;
+    }
+
+    dom.fundraisersTableBody.innerHTML = list.map(p => `
+      <tr data-code="${escapeHtml(p.code)}">
+        <td><span class="code-pill">${escapeHtml(p.code)}</span></td>
+        <td><strong>${escapeHtml(p.name)}</strong></td>
+        <td>₪${Number(p.pledged || 0).toLocaleString('he-IL')}</td>
+        <td>
+          <div class="quick-actions">
+            <button type="button" class="btn btn-outline btn-sm" data-action="edit-fr">ערוך פרטים</button>
+            <button type="button" class="btn btn-danger btn-sm" data-action="delete-fr">מחק</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function saveFundraiser() {
+    const code = dom.frCode.value.trim();
+    const name = dom.frName.value.trim();
+    const origCode = dom.frOrigCode.value.trim();
+    if (!code || !name) {
+      showToast('חובה למלא מספר מתרים ושם מלא');
+      return;
+    }
+
+    try {
+      const res = await apiCall({ action: 'save_fundraiser', origCode, code, name });
+      resetFundraiserForm();
+      applyData(res.data);
+      showToast('פרטי המתרים נשמרו');
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  function editFundraiser(code) {
+    const p = findPledgerByCode(code);
+    if (!p) return;
+    dom.frOrigCode.value = p.code;
+    dom.frCode.value = p.code;
+    dom.frName.value = p.name;
+    dom.frFormTitle.textContent = 'עריכת מתרים: ' + p.name;
+    dom.frCancelBtn.style.display = 'inline-flex';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetFundraiserForm() {
+    dom.frOrigCode.value = '';
+    dom.frCode.value = '';
+    dom.frName.value = '';
+    dom.frFormTitle.textContent = 'הוספה / עריכת פרטי מתרים';
+    dom.frCancelBtn.style.display = 'none';
+  }
+
+  async function deleteFundraiser(code) {
+    const p = findPledgerByCode(code);
+    if (!p) return;
+    try {
+      const res = await apiCall({ action: 'delete_pledger', code });
+      applyData(res.data);
+      showToast(`המתרים ${p.name} נמחק`);
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  function openResetModal(mode) {
+    state.pendingResetMode = mode;
+    dom.resetConfirmPass.value = '';
+    dom.resetModalErr.textContent = '';
+
+    if (mode === 'delete_all') {
+      dom.resetModalTitle.textContent = 'מחיקת כל רשימת המתרימים';
+      dom.resetModalDesc.textContent = 'פעולה זו תמחק לצמיתות את כל המתרימים, מספריהם והיעדים שלהם מהשרת. אנא הזן סיסמת ניהול לאישור.';
+    } else {
+      dom.resetModalTitle.textContent = 'איפוס יעדים לכל המתרימים';
+      dom.resetModalDesc.textContent = 'פעולה זו תאפס ל-₪0 את כל הסכומים וההערות של המתרימים (השמות ומספרי המתרימים יישמרו). אנא הזן סיסמת ניהול לאישור.';
+    }
+
+    dom.resetModal.classList.add('open');
+    setTimeout(() => dom.resetConfirmPass.focus(), 50);
+  }
+
+  function closeResetModal() {
+    dom.resetModal.classList.remove('open');
+  }
+
+  async function executeResetFundraisers() {
+    const confirmPassword = dom.resetConfirmPass.value;
+    if (!confirmPassword) {
+      dom.resetModalErr.textContent = 'נא להזין סיסמת ניהול';
+      return;
+    }
+    try {
+      const res = await apiCall({
+        action: 'reset_fundraisers',
+        resetMode: state.pendingResetMode,
+        confirmPassword
+      });
+      closeResetModal();
+      applyData(res.data);
+      showToast(state.pendingResetMode === 'delete_all' ? 'כל המתרימים נמחקו בהצלחה' : 'כל היעדים אופסו ל-₪0');
+    } catch (e) {
+      dom.resetModalErr.textContent = e.message;
+    }
+  }
+
+  function updateCsvHelpText() {
+    dom.csvHelpText.textContent = dom.csvIncludeGoals.checked
+      ? 'מבנה הקובץ: עמודה 1 מספר מתרים | עמודה 2 שם מתרים | עמודה 3 יעד אישי בש״ח (ועמודה 4 הערה אופציונלית).'
+      : 'כשהסימון למטה כבוי, ייובאו רק מספר מתרים ושם מתרים בלי לשנות יעדים קיימים.';
+  }
+
+  function readFileAsText(file, encoding) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = e => resolve(String(e.target.result || ''));
+      reader.onerror = () => reject(new Error('שגיאה בקריאת הקובץ'));
+      reader.readAsText(file, encoding);
+    });
+  }
+
+  function parseCsvLine(line, sep) {
+    const result = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === sep && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  }
+
+  async function handleCsvUpload(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    try {
+      let text = await readFileAsText(file, 'UTF-8');
+      if (text.includes('\uFFFD')) {
+        text = await readFileAsText(file, 'windows-1255');
+      }
+
+      const includeGoals = dom.csvIncludeGoals.checked;
+      const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const rows = [];
+
+      lines.forEach((line, index) => {
+        const sep = line.includes(';') ? ';' : ',';
+        const parts = parseCsvLine(line, sep);
+        if (parts.length < 2) return;
+
+        const col1 = parts[0];
+        const col2 = parts[1];
+
+        if (index === 0 && (col1.includes('מספר') || col1.includes('שם') || col1.toLowerCase().includes('id') || col1.toLowerCase().includes('name'))) {
+          return;
+        }
+
+        let code = col1;
+        let name = col2;
+        if (isNaN(Number(col1)) && !isNaN(Number(col2))) {
+          code = col2;
+          name = col1;
+        }
+
+        if (code && name) {
+          const rowObj = { code, name };
+          if (includeGoals && parts.length >= 3) {
+            const cleanGoalStr = String(parts[2] || '').replace(/[^\d.-]/g, '');
+            if (cleanGoalStr !== '' && !isNaN(Number(cleanGoalStr))) {
+              rowObj.pledged = Math.max(0, Number(cleanGoalStr));
+            }
+            if (parts.length >= 4 && parts[3]) {
+              rowObj.note = parts[3];
+            }
+          }
+          rows.push(rowObj);
+        }
+      });
+
+      if (rows.length === 0) {
+        showToast('לא זוהו שורות תקינות בקובץ');
+        return;
+      }
+
+      const res = await apiCall({ action: 'import_fundraisers', rows, includeGoals });
+      applyData(res.data);
+      showToast(res.summary || 'הייבוא הושלם בהצלחה!');
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  function exportToCsv() {
+    const list = sortByCode(state.data?.pledgers || []);
+    const header = ['מספר מתרים', 'שם מתרים', 'יעד אישי', 'הערה'];
+    const rows = list.map(p => [
+      `"${String(p.code || '').replace(/"/g, '""')}"`,
+      `"${String(p.name || '').replace(/"/g, '""')}"`,
+      Number(p.pledged || 0),
+      `"${String(p.note || '').replace(/"/g, '""')}"`
+    ]);
+    const csvContent = '\uFEFF' + [header.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'matrimim_export.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function optimizeHighResLogo(file) {
+    return new Promise(resolve => {
+      if (file.type === 'image/svg+xml' || file.size <= 1.2 * 1024 * 1024) {
+        resolve({ blob: file, fileName: file.name, contentType: file.type || 'image/png' });
+        return;
+      }
+      const img = new Image();
+      const objUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        const maxDim = 1400;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob(webpBlob => {
+          if (webpBlob && webpBlob.size > 0) {
+            const baseName = file.name.replace(/\.[^.]+$/, '') || 'logo';
+            resolve({ blob: webpBlob, fileName: `${baseName}.webp`, contentType: 'image/webp' });
+          } else {
+            resolve({ blob: file, fileName: file.name, contentType: file.type || 'image/png' });
+          }
+        }, 'image/webp', 0.95);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve({ blob: file, fileName: file.name, contentType: file.type || 'image/png' });
+      };
+      img.src = objUrl;
+    });
+  }
+
+  async function handleLogoFile(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    try {
+      showToast('מעבד ומעלה לוגו לענן R2...');
+      const prepared = await optimizeHighResLogo(file);
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'X-Action': 'upload_logo_binary',
+          'X-Admin-Password': state.adminPass,
+          'X-File-Name': encodeURIComponent(prepared.fileName),
+          'Content-Type': prepared.contentType
+        },
+        body: prepared.blob
+      });
+      const text = await res.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (err) {
+        throw new Error('השרת החזיר תגובה לא תקינה בעת העלאת התמונה');
+      }
+      if (!res.ok || json.status !== 'ok') {
+        throw new Error(json.message || 'שגיאה בהעלאת הלוגו');
+      }
+      applyData(json.data);
+      const kb = Math.round((json.size || 0) / 1024);
+      showToast(`הלוגו הועלה בהצלחה לענן (${kb} KB)!`);
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  function updateLogoPreview() {
+    const val = dom.setLogoUrl.value.trim();
+    if (val) {
+      dom.logoPreviewImg.onload = () => {
+        dom.logoPreviewStatus.textContent = 'הלוגו נטען בהצלחה באיכות מלאה!';
+        dom.logoPreviewStatus.style.color = 'var(--success)';
+      };
+      dom.logoPreviewImg.onerror = () => {
+        dom.logoPreviewStatus.textContent = 'שגיאה בטעינת הקישור - בדוק שהכתובת ציבורית ב-R2';
+        dom.logoPreviewStatus.style.color = '#fca5a5';
+      };
+      dom.logoPreviewImg.src = val;
+      dom.logoPreviewWrap.style.display = 'flex';
+      dom.openLogoUrlBtn.href = val;
+      dom.openLogoUrlBtn.style.display = 'inline-flex';
+    } else {
+      dom.logoPreviewImg.removeAttribute('src');
+      dom.logoPreviewWrap.style.display = 'none';
+      dom.openLogoUrlBtn.style.display = 'none';
+    }
+  }
+
+  async function saveSettings() {
+    try {
+      const res = await apiCall({
+        action: 'update_settings',
+        title: dom.setTitle.value,
+        subtitle: dom.setSubtitle.value,
+        globalGoal: Number(dom.setGlobalGoal.value) || 0,
+        primaryColor: dom.setPrimaryColor.value,
+        accentColor: dom.setAccentColor.value,
+        logoUrl: dom.setLogoUrl.value.trim()
+      });
+      applyData(res.data);
+      showToast('ההגדרות והמיתוג נשמרו בשרת!');
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  function downloadFullBackup() {
+    if (!state.data) return;
+    const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dinner_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('קובץ הגיבוי הורד למחשב');
+  }
+
+  async function handleBackupRestore(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    try {
+      const text = await readFileAsText(file, 'UTF-8');
+      const parsed = JSON.parse(text);
+      const res = await apiCall({ action: 'restore_backup', backupData: parsed });
+      applyData(res.data);
+      showToast('הנתונים שוחזרו בהצלחה מהגיבוי!');
+    } catch (err) {
+      showToast('שגיאה בשחזור הקובץ: ' + err.message);
+    }
+  }
+
+  function bindEvents() {
+    dom.loginPass.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+    dom.loginSubmitBtn.addEventListener('click', doLogin);
+
+    dom.navTabs.addEventListener('click', e => {
+      const btn = e.target.closest('.tab-btn');
+      if (btn && btn.dataset.tab) switchTab(btn.dataset.tab);
+    });
+
+    dom.fastCodeInput.addEventListener('input', previewFastCode);
+    dom.fastCodeInput.addEventListener('keydown', handleFastCodeEnter);
+    dom.searchFundraiserInput.addEventListener('input', filterFundraiserSelect);
+    dom.pledgeSelect.addEventListener('change', onSelectFundraiserChange);
+    dom.pledgeAmount.addEventListener('keydown', e => { if (e.key === 'Enter') submitPledgeUpdate(); });
+    dom.pledgeNote.addEventListener('keydown', e => { if (e.key === 'Enter') submitPledgeUpdate(); });
+    dom.submitPledgeBtn.addEventListener('click', submitPledgeUpdate);
+
+    dom.sendPopupBtn.addEventListener('click', sendManualPopup);
+    dom.tableSearchGoals.addEventListener('input', renderGoalsTable);
+
+    dom.goalsTableBody.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action]');
+      const row = e.target.closest('tr[data-code]');
+      if (!btn || !row) return;
+      const code = row.dataset.code;
+      if (btn.dataset.action === 'select-goal') selectForUpdate(code);
+      if (btn.dataset.action === 'zero-goal') resetToZero(code);
+    });
+
+    dom.saveFrBtn.addEventListener('click', saveFundraiser);
+    dom.frCancelBtn.addEventListener('click', resetFundraiserForm);
+
+    document.querySelectorAll('[data-reset-mode]').forEach(btn => {
+      btn.addEventListener('click', () => openResetModal(btn.dataset.resetMode));
+    });
+
+    dom.csvIncludeGoals.addEventListener('change', updateCsvHelpText);
+    dom.triggerCsvBtn.addEventListener('click', () => dom.csvFileInput.click());
+    dom.csvFileInput.addEventListener('change', handleCsvUpload);
+    dom.exportCsvBtn.addEventListener('click', exportToCsv);
+    dom.tableSearchFr.addEventListener('input', renderFundraisersTable);
+
+    dom.fundraisersTableBody.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action]');
+      const row = e.target.closest('tr[data-code]');
+      if (!btn || !row) return;
+      const code = row.dataset.code;
+      if (btn.dataset.action === 'edit-fr') editFundraiser(code);
+      if (btn.dataset.action === 'delete-fr') deleteFundraiser(code);
+    });
+
+    dom.mediaSourceType.addEventListener('change', () => {
+      toggleMediaSourceBoxes();
+      sendMediaControl({ sourceType: dom.mediaSourceType.value });
+    });
+    dom.pickLocalMediaBtn.addEventListener('click', () => dom.localMediaFileInput.click());
+    dom.localMediaFileInput.addEventListener('change', handleLocalMediaPicked);
+    dom.uploadOnlineMediaBtn.addEventListener('click', () => dom.onlineMediaFileInput.click());
+    dom.onlineMediaFileInput.addEventListener('change', handleOnlineMediaUpload);
+    dom.mediaAllowPopups.addEventListener('change', () => {
+      sendMediaControl({ allowPopupsOverVideo: dom.mediaAllowPopups.checked });
+    });
+
+    dom.mediaShowBtn.addEventListener('click', () => {
+      sendMediaControl({ active: true, playing: true }, 'המצגת הועלתה למסך הראשי!');
+    });
+    dom.mediaHideBtn.addEventListener('click', () => {
+      sendMediaControl({ active: false, playing: false }, 'חזרה ללוח התורמים המרכזי');
+    });
+    dom.mediaPlayBtn.addEventListener('click', () => {
+      sendMediaControl({ active: true, playing: true });
+    });
+    dom.mediaPauseBtn.addEventListener('click', () => {
+      sendMediaControl({ playing: false });
+    });
+    dom.mediaBack10Btn.addEventListener('click', () => {
+      sendLocalBroadcast({ type: 'seek_relative', delta: -10 });
+      sendMediaControl({ seekDelta: -10 });
+    });
+    dom.mediaFwd10Btn.addEventListener('click', () => {
+      sendLocalBroadcast({ type: 'seek_relative', delta: 10 });
+      sendMediaControl({ seekDelta: 10 });
+    });
+    dom.mediaRestartBtn.addEventListener('click', () => {
+      sendLocalBroadcast({ type: 'seek_absolute', time: 0 });
+      sendMediaControl({ seekTo: 0 });
+    });
+    dom.mediaVolumeSlider.addEventListener('input', () => {
+      const v = Number(dom.mediaVolumeSlider.value);
+      dom.mediaVolPct.textContent = `${Math.round(v * 100)}%`;
+      sendLocalBroadcast({ type: 'volume_change', volume: v, muted: false });
+    });
+    dom.mediaVolumeSlider.addEventListener('change', () => {
+      const v = Number(dom.mediaVolumeSlider.value);
+      sendMediaControl({ volume: v, muted: false });
+    });
+    dom.mediaMuteBtn.addEventListener('click', () => {
+      const nextMuted = !(state.data?.media?.muted);
+      sendLocalBroadcast({ type: 'mute_toggle', muted: nextMuted });
+      sendMediaControl({ muted: nextMuted }, nextMuted ? 'השמע הושתק' : 'השמע הופעל');
+    });
+
+    dom.mediaSeekSlider.addEventListener('mousedown', () => { state.isSeekingSlider = true; });
+    dom.mediaSeekSlider.addEventListener('touchstart', () => { state.isSeekingSlider = true; });
+    dom.mediaSeekSlider.addEventListener('change', () => {
+      const targetTime = Number(dom.mediaSeekSlider.value);
+      state.isSeekingSlider = false;
+      sendLocalBroadcast({ type: 'seek_absolute', time: targetTime });
+      sendMediaControl({ seekTo: targetTime });
+    });
+
+    if (state.mediaChannel) {
+      state.mediaChannel.onmessage = e => {
+        if (e.data && e.data.type === 'playback_telemetry') {
+          const { currentTime, duration, paused } = e.data;
+          if (duration > 0) {
+            dom.mediaSeekSlider.max = duration;
+            if (!state.isSeekingSlider) {
+              dom.mediaSeekSlider.value = currentTime;
+            }
+            dom.mediaTimeLabel.textContent = `${formatSeconds(currentTime)} / ${formatSeconds(duration)}`;
+          }
+          if (state.data?.media?.active) {
+            dom.mediaStateLabel.textContent = paused ? 'מצב: מוקרן על המסך הראשי (מושהה)' : 'מצב: מוקרן כעת על המסך הראשי (מתנגן)';
+          }
+        }
+      };
+    }
+
+    dom.resetPrimaryBtn.addEventListener('click', () => { dom.setPrimaryColor.value = '#0d1936'; });
+    dom.resetAccentBtn.addEventListener('click', () => { dom.setAccentColor.value = '#d4af37'; });
+    dom.triggerLogoBtn.addEventListener('click', () => dom.logoFileInput.click());
+    dom.logoFileInput.addEventListener('change', handleLogoFile);
+    dom.clearLogoBtn.addEventListener('click', () => { dom.setLogoUrl.value = ''; updateLogoPreview(); });
+    dom.setLogoUrl.addEventListener('input', updateLogoPreview);
+    dom.saveSettingsBtn.addEventListener('click', saveSettings);
+
+    dom.downloadBackupBtn.addEventListener('click', downloadFullBackup);
+    dom.triggerRestoreBtn.addEventListener('click', () => dom.backupRestoreInput.click());
+    dom.backupRestoreInput.addEventListener('change', handleBackupRestore);
+
+    dom.resetConfirmPass.addEventListener('keydown', e => { if (e.key === 'Enter') executeResetFundraisers(); });
+    dom.closeResetModalBtn.addEventListener('click', closeResetModal);
+    dom.executeResetBtn.addEventListener('click', executeResetFundraisers);
+  }
+
   function init() {
     cacheDom();
     bindEvents();
