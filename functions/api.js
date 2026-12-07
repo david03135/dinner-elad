@@ -229,7 +229,16 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ status: 'ok', mediaUrl: fullUrl, size: putResult.size, data });
     }
 
-    const req = await request.json();
+    let req;
+    try {
+      req = await request.json();
+    } catch (parseErr) {
+      return errorResponse('מבנה בקשת JSON לא תקין', 400);
+    }
+
+    if (!req || typeof req !== 'object') {
+      return errorResponse('בקשה ריקה', 400);
+    }
 
     if (String(req.password || '').trim() !== adminPass) {
       return errorResponse('סיסמת ניהול שגויה', 401);
