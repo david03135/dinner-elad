@@ -655,18 +655,26 @@ th {
         <div class="form-group">
           <label>בחר מצב שידור</label>
           <select id="mediaSourceType">
-            <option value="local">Offline — קובץ מקומי מהמחשב (0 תלות באינטרנט, מומלץ לאירוע)</option>
+            <option value="local">Offline — קובץ מקומי ישיר מהדיסק (0 תלות באינטרנט, ללא דיליי)</option>
             <option value="online">Online — העלאה לענן R2 או קישור וידאו ישיר</option>
           </select>
         </div>
 
+        <div class="form-group">
+          <label>יעד ההקרנה (באילו מסכים המצגת תוצג)</label>
+          <select id="mediaTargetMode">
+            <option value="main_only">הצג רק במסך הראשי (המחשב המסומן כ״מסך ראשי״ באולם)</option>
+            <option value="all_screens">כפיית צפייה בכל המסכים המחוברים (אולם + צופים מרחוק)</option>
+          </select>
+        </div>
+
         <div id="localMediaBox" class="upload-zone" style="margin-bottom:14px;">
-          <p style="color:var(--gold-light); font-weight:700; margin-bottom:6px;">טעינת קובץ מצגת מקומי (MP4 / WebM)</p>
+          <p style="color:var(--gold-light); font-weight:700; margin-bottom:6px;">קישור ישיר לקובץ וידאו בדיסק (MP4 / WebM)</p>
           <p style="font-size:0.85rem; color:var(--muted); margin-bottom:12px;">
-            הקובץ נשמר ישירות בזיכרון הדפדפן במחשב זה (ללא העלאה לרשת) ומוקרן באיכות מקורית מלאה.
+            המערכת זוכרת את מיקום הקובץ בדיסק ומזרימה אותו ישירות ללא העתקה כבדה וללא קרטועים.
           </p>
           <input type="file" id="localMediaFileInput" accept="video/*" style="display:none;">
-          <button type="button" class="btn btn-gold" id="pickLocalMediaBtn">בחר קובץ וידאו מקומי מהמחשב</button>
+          <button type="button" class="btn btn-gold" id="pickLocalMediaBtn">בחר קובץ וידאו מהמחשב</button>
           <div id="localMediaFileStatus" style="margin-top:10px; font-size:0.9rem; color:var(--success); font-weight:700;"></div>
         </div>
 
@@ -880,13 +888,14 @@ const AdminApp = (() => {
       'saveSettingsBtn', 'downloadBackupBtn', 'backupRestoreInput',
       'triggerRestoreBtn', 'resetModal', 'resetModalTitle', 'resetModalDesc',
       'resetConfirmPass', 'resetModalErr', 'closeResetModalBtn',
-      'executeResetBtn', 'toast', 'mediaSourceType', 'localMediaBox',
-      'onlineMediaBox', 'localMediaFileInput', 'pickLocalMediaBtn',
-      'localMediaFileStatus', 'onlineMediaFileInput', 'uploadOnlineMediaBtn',
-      'onlineMediaUrlInput', 'mediaAllowPopups', 'mediaShowBtn', 'mediaHideBtn',
-      'mediaStateLabel', 'mediaTimeLabel', 'mediaSeekSlider', 'mediaBack10Btn',
-      'mediaPlayBtn', 'mediaPauseBtn', 'mediaFwd10Btn', 'mediaRestartBtn',
-      'mediaVolPct', 'mediaMuteBtn', 'mediaVolumeSlider'
+      'executeResetBtn', 'toast', 'mediaSourceType', 'mediaTargetMode',
+      'localMediaBox', 'onlineMediaBox', 'localMediaFileInput',
+      'pickLocalMediaBtn', 'localMediaFileStatus', 'onlineMediaFileInput',
+      'uploadOnlineMediaBtn', 'onlineMediaUrlInput', 'mediaAllowPopups',
+      'mediaShowBtn', 'mediaHideBtn', 'mediaStateLabel', 'mediaTimeLabel',
+      'mediaSeekSlider', 'mediaBack10Btn', 'mediaPlayBtn', 'mediaPauseBtn',
+      'mediaFwd10Btn', 'mediaRestartBtn', 'mediaVolPct', 'mediaMuteBtn',
+      'mediaVolumeSlider'
     ].forEach(id => {
       dom[id] = document.getElementById(id);
     });
@@ -929,11 +938,17 @@ const AdminApp = (() => {
     });
   }
 
-  async function saveLocalMediaBlob(file) {
+  async function saveLocalMediaHandleOrBlob(fileOrHandle, fileName) {
     const db = await openMediaDb();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put({ blob: file, name: file.name, updatedAt: Date.now() }, 'active_presentation');
+      const isHandle = fileOrHandle && typeof fileOrHandle.getFile === 'function';
+      tx.objectStore(IDB_STORE).put({
+        handle: isHandle ? fileOrHandle : null,
+        blob: isHandle ? null : fileOrHandle,
+        name: fileName,
+        updatedAt: Date.now()
+      }, 'active_presentation');
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
@@ -1022,6 +1037,7 @@ const AdminApp = (() => {
 
     const media = data.media || {};
     dom.mediaSourceType.value = media.sourceType || 'local';
+    dom.mediaTargetMode.value = media.targetMode || 'main_only';
     toggleMediaSourceBoxes();
     if (media.sourceType === 'online' && media.url) {
       dom.onlineMediaUrlInput.value = media.url;
@@ -1061,6 +1077,7 @@ const AdminApp = (() => {
     const merged = {
       active: Boolean(current.active),
       sourceType: dom.mediaSourceType.value,
+      targetMode: dom.mediaTargetMode.value,
       url: dom.mediaSourceType.value === 'online' ? dom.onlineMediaUrlInput.value.trim() : '',
       playing: Boolean(current.playing),
       volume: Number(dom.mediaVolumeSlider.value),
@@ -1081,19 +1098,43 @@ const AdminApp = (() => {
     }
   }
 
+  async function pickLocalMediaDirect() {
+    if ('showOpenFilePicker' in window) {
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          multiple: false,
+          types: [{
+            description: 'קבצי וידאו ומצגת',
+            accept: { 'video/*': ['.mp4', '.webm', '.mov', '.m4v', '.mkv'] }
+          }]
+        });
+        if (!handle) return;
+        const file = await handle.getFile();
+        await saveLocalMediaHandleOrBlob(handle, file.name);
+        dom.localMediaFileStatus.textContent = `מקושר ישירות לדיסק: ${file.name}`;
+        sendLocalBroadcast({ type: 'local_file_updated', name: file.name, updatedAt: Date.now() });
+        showToast('הקובץ קושר ישירות מהדיסק בהצלחה!');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    dom.localMediaFileInput.click();
+  }
+
   async function handleLocalMediaPicked(event) {
     const file = event.target.files[0];
     event.target.value = '';
     if (!file) return;
 
     try {
-      dom.localMediaFileStatus.textContent = 'טוען קובץ לזיכרון המקומי...';
-      await saveLocalMediaBlob(file);
+      dom.localMediaFileStatus.textContent = 'טוען קישור לקובץ...';
+      await saveLocalMediaHandleOrBlob(file, file.name);
       dom.localMediaFileStatus.textContent = `מוכן לשידור Offline: ${file.name}`;
       sendLocalBroadcast({ type: 'local_file_updated', name: file.name, updatedAt: Date.now() });
-      showToast('הקובץ נטען למחשב בהצלחה!');
+      showToast('הקובץ נטען בהצלחה!');
     } catch (e) {
-      dom.localMediaFileStatus.textContent = 'שגיאה בשמירת הקובץ המקומי';
+      dom.localMediaFileStatus.textContent = 'שגיאה בקישור הקובץ';
       showToast('שגיאה בטעינת הקובץ: ' + e.message);
     }
   }
@@ -1754,7 +1795,10 @@ const AdminApp = (() => {
       toggleMediaSourceBoxes();
       sendMediaControl({ sourceType: dom.mediaSourceType.value });
     });
-    dom.pickLocalMediaBtn.addEventListener('click', () => dom.localMediaFileInput.click());
+    dom.mediaTargetMode.addEventListener('change', () => {
+      sendMediaControl({ targetMode: dom.mediaTargetMode.value });
+    });
+    dom.pickLocalMediaBtn.addEventListener('click', pickLocalMediaDirect);
     dom.localMediaFileInput.addEventListener('change', handleLocalMediaPicked);
     dom.uploadOnlineMediaBtn.addEventListener('click', () => dom.onlineMediaFileInput.click());
     dom.onlineMediaFileInput.addEventListener('change', handleOnlineMediaUpload);

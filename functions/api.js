@@ -35,6 +35,7 @@ function getDefaultData() {
     media: {
       active: false,
       sourceType: 'local',
+      targetMode: 'main_only',
       url: '',
       playing: false,
       volume: 1,

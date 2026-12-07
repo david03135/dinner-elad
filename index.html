@@ -4,27 +4,26 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>מסך התחייבויות מרכזי | דינר</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f6d365'/%3E%3Cstop offset='100%25' stop-color='%23c59b27'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b132b'/%3E%3Cpath d='M16 44h32v4H16zm2-6l-4-18 11 9 7-15 7 15 11-9-4 18H18z' fill='url(%23g)'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d1936'/%3E%3Cpath d='M32 14L44 26L32 50L20 26Z' fill='%23d4af37'/%3E%3Ccircle cx='32' cy='26' r='4' fill='%23fbe29c'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700;900&family=Heebo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700;900&family=Heebo:wght@500;700;800;900&display=swap" rel="stylesheet">
 <style id="customFontStyle"></style>
 <style>
 :root {
-  --bg-deep: #050914;
   --bg-velvet: #0b142e;
-  --bg-velvet-mid: #162654;
-  --card-bg-rgba: rgba(12, 22, 52, 0.82);
-  --gold-bright: #fff4c4;
-  --gold-light: #f2d279;
+  --bg-velvet-mid: #142552;
+  --bg-deep: #040814;
+  --card-bg-rgba: rgba(11, 20, 46, 0.84);
   --gold-main: #d4af37;
-  --gold-deep: #966f12;
-  --stone-cream: #f5ebd6;
-  --text-light: #ffffff;
-  --text-muted: #94a3b8;
+  --gold-light: #f3d98b;
+  --gold-bright: #fff0b8;
+  --gold-deep: #9c791e;
   --glow-accent: rgba(212, 175, 55, 0.35);
+  --text-light: #ffffff;
+  --stone-cream: #f5ebd6;
+  --text-muted: #94a3b8;
   --display-font: 'Heebo', sans-serif;
-  --wing-cols: 2;
 }
 
 * {
@@ -77,9 +76,10 @@ body {
   top: 10px;
   left: 10px;
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
   z-index: 60;
-  opacity: 0.2;
+  opacity: 0.24;
   transition: opacity 0.3s ease;
 }
 
@@ -88,18 +88,23 @@ body {
 }
 
 .ctrl-btn {
-  width: 34px;
-  height: 34px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
   background: rgba(8, 15, 34, 0.88);
   border: 1px solid var(--gold-main);
   color: var(--gold-bright);
   border-radius: 8px;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
   backdrop-filter: blur(8px);
-  transition: background 0.2s, opacity 0.2s;
+  transition: background 0.2s, opacity 0.2s, border-color 0.2s;
 }
 
 .ctrl-btn:hover {
@@ -112,12 +117,20 @@ body {
   color: var(--text-muted);
 }
 
+.ctrl-btn.is-main-active {
+  border-color: #10b981;
+  color: #6ee7b7;
+  background: rgba(6, 78, 59, 0.82);
+}
+
 .stage-shell {
   position: relative;
   z-index: 1;
   width: 100%;
+  max-width: 100%;
   height: 100vh;
-  padding: 1.2vh 1.6vw 1.6vh;
+  margin: 0 auto;
+  padding: 1.2vh 1.4vw 1.6vh;
   display: flex;
   flex-direction: column;
   gap: 1.2vh;
@@ -125,67 +138,63 @@ body {
 }
 
 .top-hero-zone {
-  display: grid;
-  grid-template-columns: minmax(150px, 0.65fr) minmax(340px, 1.7fr) minmax(150px, 0.65fr);
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 1.4vw;
   flex-shrink: 0;
   width: 100%;
 }
 
-.side-stat-capsule {
-  position: relative;
+.hero-top-grid {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.75fr) minmax(320px, 1.75fr) minmax(170px, 0.75fr);
+  align-items: center;
+  width: 100%;
+  gap: 1.2vw;
+}
+
+.hero-side-stat {
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(212, 175, 55, 0.18) 0%, transparent 72%),
-    rgba(9, 17, 40, 0.9);
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.1) 0%, transparent 70%),
+    rgba(9, 17, 42, 0.92);
   border: 1.5px solid var(--gold-main);
   border-radius: 12px;
-  padding: 0.9vh 1vw;
+  padding: 0.7vh 1vw;
   text-align: center;
-  box-shadow:
-    inset 0 0 0 3px rgba(212, 175, 55, 0.1),
-    0 10px 24px rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65), 0 0 18px var(--glow-accent);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: clamp(58px, 7.6vh, 92px);
 }
 
-.side-stat-capsule::before,
-.side-stat-capsule::after {
-  content: "";
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  border-color: var(--gold-light);
-  border-style: solid;
-  pointer-events: none;
-}
-
-.side-stat-capsule::before {
-  top: 4px;
-  right: 4px;
-  border-width: 2px 2px 0 0;
-}
-
-.side-stat-capsule::after {
-  bottom: 4px;
-  left: 4px;
-  border-width: 0 0 2px 2px;
-}
-
-.side-stat-label {
-  font-size: clamp(0.8rem, 1.45vh, 1.15rem);
+.hero-side-label {
+  font-size: clamp(0.76rem, 1.35vh, 1.05rem);
   font-weight: 800;
-  color: var(--gold-light);
-  margin-bottom: 0.25vh;
-  letter-spacing: 0.3px;
+  color: var(--stone-cream);
+  opacity: 0.9;
+  margin-bottom: 0.15vh;
 }
 
-.side-stat-value {
-  font-size: clamp(1.5rem, 3.4vh, 2.9rem);
+.hero-side-value {
+  font-size: clamp(1.45rem, 3.3vh, 2.75rem);
   font-weight: 900;
-  color: #ffffff;
+  color: var(--gold-bright);
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+
+.hero-left-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45vh;
+  width: 100%;
+}
+
+.hero-left-stack .hero-side-stat {
+  width: 100%;
 }
 
 .hero-center-stack {
@@ -204,8 +213,8 @@ body {
 }
 
 .ornament-wing {
-  width: clamp(44px, 5vw, 105px);
-  height: clamp(28px, 4.2vh, 50px);
+  width: clamp(44px, 4.5vw, 96px);
+  height: clamp(28px, 4vh, 48px);
   color: var(--gold-light);
   opacity: 0.9;
   flex-shrink: 0;
@@ -217,7 +226,7 @@ body {
 
 .hero-plaque-border {
   flex: 1;
-  max-width: 920px;
+  max-width: 960px;
   padding: 3px;
   background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold-main) 50%, var(--gold-deep) 100%);
   border-radius: 14px;
@@ -254,7 +263,7 @@ body {
 }
 
 .hero-total-amount {
-  font-size: clamp(2.6rem, 6.6vh, 5.6rem);
+  font-size: clamp(2.6rem, 6.5vh, 5.5rem);
   font-weight: 900;
   color: #ffffff;
   line-height: 1;
@@ -263,17 +272,16 @@ body {
 }
 
 .hero-progress-wrap {
-  width: 100%;
-  max-width: 880px;
+  width: 96%;
+  max-width: 920px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 0.6vh;
+  margin-top: 0.55vh;
 }
 
 .progress-track {
-  flex: 1;
-  height: clamp(13px, 1.9vh, 22px);
+  width: 100%;
+  height: clamp(13px, 1.85vh, 20px);
   background: rgba(5, 9, 22, 0.92);
   border: 1.5px solid var(--gold-main);
   border-radius: 999px;
@@ -291,33 +299,24 @@ body {
 }
 
 .hero-goal-pill {
-  background: rgba(8, 15, 36, 0.9);
+  background: rgba(8, 15, 36, 0.92);
   border: 1px solid var(--gold-main);
   color: var(--gold-bright);
-  padding: 4px 14px;
+  padding: 2px 12px;
   border-radius: 999px;
-  font-size: clamp(0.82rem, 1.45vh, 1.1rem);
+  font-size: clamp(0.78rem, 1.4vh, 1.05rem);
   font-weight: 800;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  margin-top: 0.6vh;
-  text-align: center;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
-}
-
-.left-stat-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  width: 100%;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
 }
 
 .wall-arena {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.38fr) clamp(340px, 27vw, 640px) minmax(0, 1.38fr);
-  gap: 1.2vw;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 27vw, 640px) minmax(0, 1fr);
+  gap: 1.1vw;
   align-items: stretch;
   overflow: hidden;
 }
@@ -330,8 +329,8 @@ body {
 
 .bricks-scroll-track {
   display: grid;
-  grid-template-columns: repeat(var(--wing-cols), minmax(0, 1fr));
-  gap: 1vh 0.8vw;
+  grid-template-columns: repeat(var(--wing-cols, 2), minmax(0, 1fr));
+  gap: 0.95vh 0.7vw;
   align-content: start;
   will-change: transform;
 }
@@ -341,7 +340,7 @@ body {
   background: var(--card-bg-rgba);
   border: 1.5px solid rgba(212, 175, 55, 0.48);
   border-radius: 6px;
-  padding: 0.9vh 0.75vw;
+  padding: 0.85vh 0.65vw;
   min-height: clamp(72px, 10.4vh, 114px);
   display: flex;
   flex-direction: column;
@@ -361,8 +360,8 @@ body {
 .brick-corners::after {
   content: "";
   position: absolute;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-color: var(--gold-light);
   border-style: solid;
   pointer-events: none;
@@ -402,7 +401,7 @@ body {
   position: absolute;
   top: 5px;
   right: 8px;
-  font-size: clamp(0.68rem, 1.05vh, 0.82rem);
+  font-size: clamp(0.66rem, 1vh, 0.8rem);
   font-weight: 800;
   color: var(--gold-light);
   opacity: 0.7;
@@ -410,7 +409,7 @@ body {
 }
 
 .brick-name {
-  font-size: clamp(1rem, 2.1vh, 1.65rem);
+  font-size: clamp(1rem, 2.05vh, 1.6rem);
   font-weight: 900;
   color: #ffffff;
   line-height: 1.15;
@@ -419,19 +418,19 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
-  margin-bottom: 0.35vh;
+  margin-bottom: 0.3vh;
 }
 
 .brick-bottom-line {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   max-width: 95%;
 }
 
 .brick-amount {
-  font-size: clamp(1rem, 1.95vh, 1.5rem);
+  font-size: clamp(0.98rem, 1.95vh, 1.5rem);
   font-weight: 900;
   color: var(--gold-bright);
   font-variant-numeric: tabular-nums;
@@ -440,7 +439,7 @@ body {
 }
 
 .brick-note {
-  font-size: clamp(0.75rem, 1.3vh, 0.96rem);
+  font-size: clamp(0.72rem, 1.25vh, 0.94rem);
   font-weight: 700;
   color: var(--stone-cream);
   white-space: nowrap;
@@ -453,85 +452,62 @@ body {
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  gap: 0.8vh;
+  gap: 0.7vh;
   min-height: 0;
-  padding: 0.1vh 0;
+  padding: 0;
 }
 
-.center-monument-card {
+.rank1-monument {
   width: 100%;
   position: relative;
   background:
     radial-gradient(ellipse at 50% 15%, rgba(212, 175, 55, 0.22) 0%, transparent 70%),
     linear-gradient(180deg, rgba(22, 42, 92, 0.92) 0%, rgba(9, 17, 42, 0.96) 100%);
   border: 2px solid var(--gold-main);
-  border-radius: 10px;
-  padding: 0.95vh 1vw 1.05vh;
+  border-radius: 8px;
+  padding: 0.85vh 1vw 0.95vh;
   text-align: center;
   box-shadow:
     inset 0 0 0 4px rgba(212, 175, 55, 0.14),
     0 12px 28px rgba(0, 0, 0, 0.7),
     0 0 24px var(--glow-accent);
   flex-shrink: 0;
-  transition: transform 0.35s ease, box-shadow 0.35s ease;
 }
 
-.center-monument-card::before,
-.center-monument-card::after {
+.rank1-monument::before,
+.rank1-monument::after {
   content: "";
   position: absolute;
   width: 16px;
   height: 16px;
   border-color: var(--gold-bright);
   border-style: solid;
-  pointer-events: none;
 }
 
-.center-monument-card::before {
+.rank1-monument::before {
   top: 5px;
   right: 5px;
-  border-width: 2.5px 2.5px 0 0;
+  border-width: 3px 3px 0 0;
 }
 
-.center-monument-card::after {
-  bottom: 5px;
+.rank1-monument::after {
+  top: 5px;
   left: 5px;
-  border-width: 0 0 2.5px 2.5px;
-}
-
-.center-monument-card.pulse-arrive {
-  animation: latestArriveGlow 1.1s ease-out;
-}
-
-@keyframes latestArriveGlow {
-  0% {
-    transform: scale(1.06);
-    box-shadow:
-      inset 0 0 0 4px rgba(255, 244, 196, 0.45),
-      0 0 45px var(--gold-bright),
-      0 0 25px var(--glow-accent);
-  }
-  100% {
-    transform: scale(1);
-    box-shadow:
-      inset 0 0 0 4px rgba(212, 175, 55, 0.14),
-      0 12px 28px rgba(0, 0, 0, 0.7),
-      0 0 24px var(--glow-accent);
-  }
+  border-width: 3px 0 0 3px;
 }
 
 .rank1-crown-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: clamp(0.78rem, 1.35vh, 1rem);
+  font-size: clamp(0.76rem, 1.3vh, 0.98rem);
   font-weight: 800;
   color: var(--gold-light);
   letter-spacing: 0.4px;
-  margin-bottom: 0.2vh;
+  margin-bottom: 0.15vh;
 }
 
-.monument-name {
+.rank1-name {
   font-size: clamp(1.3rem, 2.7vh, 2.2rem);
   font-weight: 900;
   color: #ffffff;
@@ -542,25 +518,23 @@ body {
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
 }
 
-.monument-sub-row {
+.rank1-sub-row {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin-top: 0.25vh;
-  max-width: 100%;
+  margin-top: 0.2vh;
 }
 
-.monument-amount {
-  font-size: clamp(1.38rem, 2.95vh, 2.35rem);
+.rank1-amount {
+  font-size: clamp(1.4rem, 3vh, 2.4rem);
   font-weight: 900;
   color: var(--gold-bright);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
-.monument-note {
-  font-size: clamp(0.82rem, 1.45vh, 1.08rem);
+.rank1-note {
+  font-size: clamp(0.8rem, 1.4vh, 1.08rem);
   font-weight: 700;
   color: var(--stone-cream);
   white-space: nowrap;
@@ -570,22 +544,22 @@ body {
 
 .center-logo-stage {
   flex: 1;
-  min-height: 150px;
+  min-height: 160px;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   position: relative;
-  padding: 0.2vh 0.2vw;
-  overflow: visible;
+  padding: 0;
+  margin-top: -0.6vh;
 }
 
 .logo-radial-halo {
   position: absolute;
   width: 96%;
   height: 96%;
-  background: radial-gradient(circle, rgba(212, 175, 55, 0.28) 0%, rgba(255, 255, 255, 0.06) 48%, transparent 74%);
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.26) 0%, rgba(255, 255, 255, 0.06) 48%, transparent 74%);
   pointer-events: none;
 }
 
@@ -594,13 +568,10 @@ body {
   height: auto;
   max-width: 98%;
   max-height: 54vh;
-  min-width: 160px;
-  min-height: 120px;
   object-fit: contain;
   position: relative;
   z-index: 2;
-  transform: translateY(-0.3vh);
-  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.9));
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.88));
   display: none;
 }
 
@@ -608,17 +579,16 @@ body {
   position: relative;
   z-index: 2;
   text-align: center;
-  padding: 1.3vh 1.3vw;
+  padding: 1.6vh 1.6vw;
   border: 2px solid var(--gold-main);
   border-radius: 14px;
   background: rgba(11, 20, 46, 0.85);
   box-shadow: 0 0 30px var(--glow-accent);
-  transform: translateY(-0.6vh);
 }
 
 .fallback-title {
   font-family: 'Frank Ruhl Libre', serif;
-  font-size: clamp(1.5rem, 3.2vh, 2.5rem);
+  font-size: clamp(1.65rem, 3.5vh, 2.8rem);
   font-weight: 900;
   background: linear-gradient(180deg, var(--gold-bright), var(--gold-main));
   -webkit-background-clip: text;
@@ -627,76 +597,112 @@ body {
 }
 
 .fallback-sub {
-  font-size: clamp(0.82rem, 1.4vh, 1.05rem);
+  font-size: clamp(0.85rem, 1.45vh, 1.1rem);
   color: var(--stone-cream);
   margin-top: 4px;
   font-weight: 700;
 }
 
-.latest-pledger-card {
-  padding: 1.15vh 1vw;
-  min-height: clamp(74px, 10.2vh, 115px);
+.latest-donor-dock {
+  width: 100%;
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% 85%, rgba(212, 175, 55, 0.2) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(16, 33, 76, 0.92) 0%, rgba(8, 15, 38, 0.96) 100%);
+  border: 2px solid var(--gold-main);
+  border-radius: 8px;
+  padding: 0.95vh 1vw;
+  text-align: center;
+  box-shadow:
+    inset 0 0 0 4px rgba(212, 175, 55, 0.12),
+    0 10px 24px rgba(0, 0, 0, 0.7),
+    0 0 20px var(--glow-accent);
+  flex-shrink: 0;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
+}
+
+.latest-donor-dock.dock-flash {
+  transform: scale(1.04);
+  box-shadow:
+    inset 0 0 0 4px rgba(255, 240, 184, 0.35),
+    0 0 36px var(--gold-bright);
+}
+
+.latest-donor-name {
+  font-size: clamp(1.25rem, 2.55vh, 2.1rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.12;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+.latest-donor-sub-row {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 10px;
+  margin-top: 0.2vh;
+}
+
+.latest-donor-amount {
+  font-size: clamp(1.32rem, 2.85vh, 2.3rem);
+  font-weight: 900;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.latest-donor-note {
+  font-size: clamp(0.78rem, 1.38vh, 1.05rem);
+  font-weight: 700;
+  color: var(--stone-cream);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .popup-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(3, 6, 16, 0.25);
-  z-index: 125;
+  background: transparent;
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 0.35s ease;
-}
-
-.popup-overlay.active {
-  opacity: 1;
 }
 
 .popup-brick-card {
   position: relative;
-  max-width: 680px;
-  width: min(86vw, 680px);
+  max-width: 720px;
+  width: 82%;
   background:
-    radial-gradient(ellipse at 50% 20%, rgba(212, 175, 55, 0.28) 0%, transparent 70%),
-    linear-gradient(180deg, #162b63 0%, #081029 100%);
-  border: 3px solid var(--gold-main);
+    radial-gradient(ellipse at 50% 20%, rgba(212, 175, 55, 0.32) 0%, transparent 72%),
+    linear-gradient(180deg, rgba(24, 46, 106, 0.97) 0%, rgba(8, 16, 41, 0.98) 100%);
+  border: 3px solid var(--gold-bright);
   border-radius: 14px;
   padding: 34px 44px;
   text-align: center;
   box-shadow:
     inset 0 0 0 6px rgba(212, 175, 55, 0.18),
-    0 24px 70px rgba(0, 0, 0, 0.88),
-    0 0 60px var(--glow-accent);
-  transform: translate(0px, 18px) scale(0.75);
+    0 24px 65px rgba(0, 0, 0, 0.88),
+    0 0 55px var(--glow-accent);
   opacity: 0;
-  transition:
-    transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-    opacity 0.35s ease;
-  z-index: 126;
+  transform: scale(0.72) translateY(20px);
   will-change: transform, opacity;
+  z-index: 102;
 }
 
-.popup-overlay.active .popup-brick-card {
-  transform: translate(0px, 0px) scale(1);
+.popup-overlay.is-visible .popup-brick-card {
   opacity: 1;
+  transform: scale(1) translate(0, 0);
+  transition: transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.35s ease;
 }
 
-.popup-overlay.shrinking-to-target {
-  background: rgba(3, 6, 16, 0);
-}
-
-.popup-overlay.shrinking-to-target .popup-brick-card {
-  transition:
-    transform 0.72s cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 0.65s ease;
-  opacity: 0.12;
+.popup-overlay.is-docking .popup-brick-card {
+  transition: transform 0.72s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.65s ease-in;
 }
 
 .popup-logo {
@@ -729,7 +735,7 @@ body {
 }
 
 .popup-amount {
-  font-size: clamp(2.6rem, 5.6vw, 4.6rem);
+  font-size: clamp(2.7rem, 5.6vw, 4.8rem);
   font-weight: 900;
   color: var(--gold-bright);
   margin: 4px 0 12px;
@@ -746,112 +752,71 @@ body {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 130;
+  z-index: 101;
 }
 
-.presentation-overlay {
+.media-stage-overlay {
   position: fixed;
   inset: 0;
-  z-index: 110;
+  z-index: 90;
   background:
-    radial-gradient(ellipse at 50% 50%, rgba(212, 175, 55, 0.16) 0%, rgba(5, 9, 20, 0.96) 75%),
-    #040812;
+    radial-gradient(circle at 50% 50%, rgba(11, 20, 46, 0.82) 0%, rgba(3, 6, 16, 0.94) 100%);
+  backdrop-filter: blur(12px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2.2vh 2.2vw;
+  padding: 2vh 2vw;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.45s ease;
 }
 
-.presentation-overlay.active {
+.media-stage-overlay.active {
   opacity: 1;
   pointer-events: auto;
 }
 
-.presentation-frame-outer {
+.media-ornate-frame {
   position: relative;
-  padding: 4px;
-  background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold-main) 50%, var(--gold-deep) 100%);
-  border-radius: 16px;
-  box-shadow:
-    0 24px 80px rgba(0, 0, 0, 0.92),
-    0 0 50px var(--glow-accent);
   display: flex;
   align-items: center;
   justify-content: center;
-  max-width: 95.6vw;
-  max-height: 95.6vh;
+  max-width: 96vw;
+  max-height: 94vh;
+  padding: 6px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold-main) 50%, var(--gold-deep) 100%);
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.92),
+    0 0 50px var(--glow-accent);
+  overflow: hidden;
 }
 
-.presentation-frame-inner {
+.media-ornate-inner {
   position: relative;
-  background: #02050c;
-  border-radius: 12px;
+  width: 100%;
+  height: 100%;
+  background: #02050d;
+  border-radius: 11px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: inset 0 0 0 2px rgba(212, 175, 55, 0.25);
 }
 
-.presentation-frame-inner::before,
-.presentation-frame-inner::after {
-  content: "";
-  position: absolute;
-  width: 24px;
-  height: 24px;
-  border-color: var(--gold-bright);
-  border-style: solid;
-  z-index: 4;
-  pointer-events: none;
-}
-
-.presentation-frame-inner::before {
-  top: 8px;
-  right: 8px;
-  border-width: 3px 3px 0 0;
-}
-
-.presentation-frame-inner::after {
-  bottom: 8px;
-  left: 8px;
-  border-width: 0 0 3px 3px;
-}
-
-.presentation-video {
+.media-ornate-inner video {
   display: block;
-  max-width: 94.5vw;
-  max-height: 94.5vh;
+  max-width: calc(96vw - 12px);
+  max-height: calc(94vh - 12px);
   width: auto;
   height: auto;
   object-fit: contain;
-  background: #000000;
 }
 
-.presentation-status-msg {
-  position: absolute;
-  inset: 0;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  background: rgba(6, 12, 28, 0.94);
-  color: var(--gold-bright);
-  padding: 24px;
-  text-align: center;
-  z-index: 5;
-}
-
-@media (max-width: 760px) {
-  .top-hero-zone {
-    grid-template-columns: 1fr 1fr;
-  }
-  .hero-center-stack {
-    grid-column: 1 / -1;
-    order: -1;
+@media (max-width: 720px) {
+  .hero-top-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
   .wall-arena {
     grid-template-columns: 1fr;
@@ -868,81 +833,87 @@ body {
 <div class="studio-beams"></div>
 
 <div class="top-controls">
+  <button class="ctrl-btn" id="mainScreenToggleBtn" aria-label="סימון מסך ראשי">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+    <span id="mainScreenBadgeText">מסך ראשי</span>
+  </button>
   <button class="ctrl-btn" id="scrollToggleBtn" aria-label="גלילה">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
   </button>
   <button class="ctrl-btn" id="soundToggleBtn" aria-label="צליל">
-    <svg id="soundIconOn" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-    <svg id="soundIconOff" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+    <svg id="soundIconOn" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+    <svg id="soundIconOff" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
   </button>
   <button class="ctrl-btn" id="fullscreenBtn" aria-label="מסך מלא">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
   </button>
 </div>
 
 <div class="stage-shell">
   <section class="top-hero-zone">
-    <div class="side-stat-capsule">
-      <div class="side-stat-label">מספר המתחייבים</div>
-      <div class="side-stat-value" id="pledgersCount">0</div>
-    </div>
+    <div class="hero-top-grid">
+      <div class="hero-side-stat">
+        <div class="hero-side-label">מספר המתחייבים</div>
+        <div class="hero-side-value" id="pledgersCount">0</div>
+      </div>
 
-    <div class="hero-center-stack">
-      <div class="hero-banner-row">
-        <svg class="ornament-wing" viewBox="0 0 120 60" fill="none">
-          <path d="M115 30C95 30 88 10 68 10C52 10 46 26 30 26C18 26 12 16 4 20C14 34 26 42 42 38C56 34 62 48 80 48C96 48 104 34 115 30Z" fill="currentColor" fill-opacity="0.85"/>
-          <circle cx="24" cy="14" r="3" fill="currentColor"/>
-          <circle cx="56" cy="48" r="2.5" fill="currentColor"/>
-        </svg>
+      <div class="hero-center-stack">
+        <div class="hero-banner-row">
+          <svg class="ornament-wing" viewBox="0 0 120 60" fill="none">
+            <path d="M115 30C95 30 88 10 68 10C52 10 46 26 30 26C18 26 12 16 4 20C14 34 26 42 42 38C56 34 62 48 80 48C96 48 104 34 115 30Z" fill="currentColor" fill-opacity="0.85"/>
+            <circle cx="24" cy="14" r="3" fill="currentColor"/>
+            <circle cx="56" cy="48" r="2.5" fill="currentColor"/>
+          </svg>
 
-        <div class="hero-plaque-border">
-          <div class="hero-plaque-inner">
-            <div class="hero-total-amount" id="totalPledgedDisplay">₪0</div>
+          <div class="hero-plaque-border">
+            <div class="hero-plaque-inner">
+              <div class="hero-total-amount" id="totalPledgedDisplay">₪0</div>
+            </div>
+          </div>
+
+          <svg class="ornament-wing flip" viewBox="0 0 120 60" fill="none">
+            <path d="M115 30C95 30 88 10 68 10C52 10 46 26 30 26C18 26 12 16 4 20C14 34 26 42 42 38C56 34 62 48 80 48C96 48 104 34 115 30Z" fill="currentColor" fill-opacity="0.85"/>
+            <circle cx="24" cy="14" r="3" fill="currentColor"/>
+            <circle cx="56" cy="48" r="2.5" fill="currentColor"/>
+          </svg>
+        </div>
+
+        <div class="hero-progress-wrap">
+          <div class="progress-track">
+            <div class="progress-fill" id="mainProgressBar"></div>
           </div>
         </div>
-
-        <svg class="ornament-wing flip" viewBox="0 0 120 60" fill="none">
-          <path d="M115 30C95 30 88 10 68 10C52 10 46 26 30 26C18 26 12 16 4 20C14 34 26 42 42 38C56 34 62 48 80 48C96 48 104 34 115 30Z" fill="currentColor" fill-opacity="0.85"/>
-          <circle cx="24" cy="14" r="3" fill="currentColor"/>
-          <circle cx="56" cy="48" r="2.5" fill="currentColor"/>
-        </svg>
       </div>
 
-      <div class="hero-progress-wrap">
-        <div class="progress-track">
-          <div class="progress-fill" id="mainProgressBar"></div>
+      <div class="hero-left-stack">
+        <div class="hero-side-stat">
+          <div class="hero-side-label">נשאר ליעד</div>
+          <div class="hero-side-value" id="remainingGoalDisplay">₪1,000,000</div>
         </div>
-      </div>
-    </div>
-
-    <div class="left-stat-stack">
-      <div class="side-stat-capsule">
-        <div class="side-stat-label">נשאר ליעד</div>
-        <div class="side-stat-value" id="remainingGoalDisplay">₪1,000,000</div>
-      </div>
-      <div class="hero-goal-pill">
-        <span id="percentDisplay">0%</span>
-        <span>• יעד:</span>
-        <span id="globalGoalDisplay">₪1,000,000</span>
+        <div class="hero-goal-pill">
+          <span id="percentDisplay">0%</span>
+          <span>• יעד:</span>
+          <span id="globalGoalDisplay">₪1,000,000</span>
+        </div>
       </div>
     </div>
   </section>
 
-  <main class="wall-arena">
+  <main class="wall-arena" id="wallArena">
     <section class="bricks-wing" id="rightWingViewport">
       <div class="bricks-scroll-track" id="rightWingTrack"></div>
     </section>
 
     <section class="center-sanctuary">
-      <div class="center-monument-card">
+      <div class="rank1-monument">
         <div class="rank1-crown-label">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>
           <span>המתחייב הגבוה ביותר</span>
         </div>
-        <div class="monument-name" id="rank1Name">ממתין להתחייבות</div>
-        <div class="monument-sub-row">
-          <span class="monument-amount" id="rank1Amount">₪0</span>
-          <span class="monument-note" id="rank1Note" style="display:none;"></span>
+        <div class="rank1-name" id="rank1Name">ממתין להתחייבות</div>
+        <div class="rank1-sub-row">
+          <span class="rank1-amount" id="rank1Amount">₪0</span>
+          <span class="rank1-note" id="rank1Note" style="display:none;"></span>
         </div>
       </div>
 
@@ -955,11 +926,12 @@ body {
         </div>
       </div>
 
-      <div class="center-monument-card latest-pledger-card" id="latestPledgerCard">
-        <div class="monument-name" id="latestName">ממתין להתחייבות</div>
-        <div class="monument-sub-row">
-          <span class="monument-amount" id="latestAmount">₪0</span>
-          <span class="monument-note" id="latestNote" style="display:none;"></span>
+      <div class="latest-donor-dock" id="latestDonorDock">
+        <div class="brick-corners"></div>
+        <div class="latest-donor-name" id="latestDonorName">ממתין להתחייבות</div>
+        <div class="latest-donor-sub-row">
+          <span class="latest-donor-amount" id="latestDonorAmount">₪0</span>
+          <span class="latest-donor-note" id="latestDonorNote" style="display:none;"></span>
         </div>
       </div>
     </section>
@@ -970,19 +942,15 @@ body {
   </main>
 </div>
 
-<canvas id="confettiCanvas"></canvas>
-
-<div class="presentation-overlay" id="presentationOverlay">
-  <div class="presentation-frame-outer" id="presentationFrameOuter">
-    <div class="presentation-frame-inner" id="presentationFrameInner">
-      <video id="presentationVideo" class="presentation-video" playsinline preload="auto"></video>
-      <div class="presentation-status-msg" id="presentationStatusMsg">
-        <div style="font-size:1.5rem; font-weight:900;">ממתין לטעינת המצגת מהדשבורד</div>
-        <div style="font-size:1rem; color:var(--stone-cream); max-width:440px;">בחר את קובץ הווידאו בלשונית "הקרנת מצגת / וידאו" בדשבורד הניהול</div>
-      </div>
+<div class="media-stage-overlay" id="mediaStageOverlay">
+  <div class="media-ornate-frame" id="mediaOrnateFrame">
+    <div class="media-ornate-inner">
+      <video id="presentationVideo" playsinline preload="auto"></video>
     </div>
   </div>
 </div>
+
+<canvas id="confettiCanvas"></canvas>
 
 <div class="popup-overlay" id="popupOverlay">
   <div class="popup-brick-card" id="popupBrickCard">
@@ -1000,17 +968,21 @@ const DisplayApp = (() => {
   const API_URL = '/api';
   const POLL_INTERVAL_MS = 2500;
   const SCROLL_PAUSE_MS = 2600;
-  const MIN_RIGHT_BRICKS = 12;
-  const LAST_POPUP_STORAGE_KEY = 'dinner_last_shown_popup_id';
+  const POPUP_STORAGE_KEY = 'dinner_last_shown_popup_id';
+  const MAIN_SCREEN_FLAG_KEY = 'dinner_is_main_screen';
   const IDB_NAME = 'DinnerOfflineMediaDB';
   const IDB_STORE = 'mediaFiles';
+
+  const savedPopupId = Number(localStorage.getItem(POPUP_STORAGE_KEY) || 0);
+  const initialMainFlag = localStorage.getItem(MAIN_SCREEN_FLAG_KEY);
 
   const state = {
     currentTotal: 0,
     currentRemaining: 1000000,
-    lastPopupId: Number(localStorage.getItem(LAST_POPUP_STORAGE_KEY)) || 0,
+    lastPopupId: savedPopupId,
+    isMainScreen: initialMainFlag === null ? true : initialMainFlag === '1',
     popupTimeout: null,
-    shrinkTimeout: null,
+    dockTimeout: null,
     soundEnabled: true,
     autoScrollEnabled: true,
     lastRenderedHash: '',
@@ -1020,35 +992,48 @@ const DisplayApp = (() => {
     audioCtx: null,
     confettiRafId: null,
     lastFrameTime: performance.now(),
-    latestPledger: null,
-    localObjectUrl: '',
-    appliedMediaSrcKey: '',
+    wingCols: 2,
+    latestDonorSnapshot: null,
     lastMediaCommandId: 0,
-    allowPopupsOverVideo: true,
-    broadcastChannel: null,
+    localObjectUrl: null,
+    localFileUpdatedAt: 0,
+    appliedOnlineMediaUrl: '',
+    mediaChannel: ('BroadcastChannel' in window) ? new BroadcastChannel('dinner_media_channel') : null,
     scroll: {
       right: { offset: 0, dir: 1, pauseUntil: performance.now() + SCROLL_PAUSE_MS },
       left: { offset: 0, dir: 1, pauseUntil: performance.now() + SCROLL_PAUSE_MS }
     }
   };
 
+  if (initialMainFlag === null) {
+    localStorage.setItem(MAIN_SCREEN_FLAG_KEY, '1');
+  }
+
   const dom = {};
 
   function cacheDom() {
     [
-      'customBgLayer', 'scrollToggleBtn', 'soundToggleBtn', 'soundIconOn', 'soundIconOff',
+      'customBgLayer', 'mainScreenToggleBtn', 'mainScreenBadgeText',
+      'scrollToggleBtn', 'soundToggleBtn', 'soundIconOn', 'soundIconOff',
       'fullscreenBtn', 'totalPledgedDisplay', 'mainProgressBar', 'percentDisplay',
-      'globalGoalDisplay', 'rightWingViewport', 'rightWingTrack', 'leftWingViewport',
-      'leftWingTrack', 'rank1Name', 'rank1Amount', 'rank1Note', 'centerCampaignLogo',
-      'centerFallbackEmblem', 'eventTitle', 'eventSubtitle', 'pledgersCount',
-      'remainingGoalDisplay', 'latestPledgerCard', 'latestName', 'latestAmount', 'latestNote',
-      'presentationOverlay', 'presentationFrameOuter', 'presentationFrameInner',
-      'presentationVideo', 'presentationStatusMsg',
-      'confettiCanvas', 'popupOverlay', 'popupBrickCard', 'popupLogo',
-      'popupBadge', 'popupTitle', 'popupAmount', 'popupNote', 'customFontStyle'
+      'globalGoalDisplay', 'wallArena', 'rightWingViewport', 'rightWingTrack',
+      'leftWingViewport', 'leftWingTrack', 'rank1Name', 'rank1Amount',
+      'rank1Note', 'centerCampaignLogo', 'centerFallbackEmblem', 'eventTitle',
+      'eventSubtitle', 'pledgersCount', 'remainingGoalDisplay',
+      'latestDonorDock', 'latestDonorName', 'latestDonorAmount',
+      'latestDonorNote', 'confettiCanvas', 'popupOverlay', 'popupBrickCard',
+      'popupLogo', 'popupBadge', 'popupTitle', 'popupAmount', 'popupNote',
+      'customFontStyle', 'mediaStageOverlay', 'mediaOrnateFrame', 'presentationVideo'
     ].forEach(id => {
       dom[id] = document.getElementById(id);
     });
+  }
+
+  function updateMainScreenButtonUi() {
+    if (!dom.mainScreenToggleBtn) return;
+    dom.mainScreenToggleBtn.classList.toggle('is-main-active', state.isMainScreen);
+    dom.mainScreenToggleBtn.classList.toggle('is-off', !state.isMainScreen);
+    dom.mainScreenBadgeText.textContent = state.isMainScreen ? 'מסך ראשי' : 'מסך צופה';
   }
 
   function openMediaDb() {
@@ -1065,7 +1050,7 @@ const DisplayApp = (() => {
     });
   }
 
-  async function loadLocalMediaBlob() {
+  async function readLocalMediaRecord() {
     try {
       const db = await openMediaDb();
       return new Promise(resolve => {
@@ -1079,123 +1064,116 @@ const DisplayApp = (() => {
     }
   }
 
+  async function ensureLocalVideoLoaded(forceReload = false) {
+    const rec = await readLocalMediaRecord();
+    if (!rec) return false;
+    if (!forceReload && state.localObjectUrl && state.localFileUpdatedAt === rec.updatedAt) {
+      return true;
+    }
+    try {
+      let fileObj = rec.blob;
+      if (!fileObj && rec.handle && typeof rec.handle.getFile === 'function') {
+        fileObj = await rec.handle.getFile();
+      }
+      if (!fileObj) return false;
+
+      if (state.localObjectUrl) {
+        URL.revokeObjectURL(state.localObjectUrl);
+      }
+      state.localObjectUrl = URL.createObjectURL(fileObj);
+      state.localFileUpdatedAt = rec.updatedAt || Date.now();
+      dom.presentationVideo.src = state.localObjectUrl;
+      dom.presentationVideo.load();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function fitVideoFrameToAspect() {
     const vid = dom.presentationVideo;
-    if (!vid || !vid.videoWidth || !vid.videoHeight) return;
-    const ratio = vid.videoWidth / vid.videoHeight;
-    const maxW = window.innerWidth * 0.945;
-    const maxH = window.innerHeight * 0.945;
+    const vw = vid.videoWidth;
+    const vh = vid.videoHeight;
+    if (!vw || !vh) return;
+    const aspect = vw / vh;
+    const maxW = window.innerWidth * 0.96 - 12;
+    const maxH = window.innerHeight * 0.94 - 12;
     let targetW = maxW;
-    let targetH = targetW / ratio;
+    let targetH = targetW / aspect;
     if (targetH > maxH) {
       targetH = maxH;
-      targetW = targetH * ratio;
+      targetW = targetH * aspect;
     }
     vid.style.width = `${Math.round(targetW)}px`;
     vid.style.height = `${Math.round(targetH)}px`;
   }
 
-  function broadcastPlaybackTelemetry() {
-    if (!state.broadcastChannel || !dom.presentationVideo) return;
-    const vid = dom.presentationVideo;
-    if (!isNaN(vid.duration) && vid.duration > 0) {
-      state.broadcastChannel.postMessage({
-        type: 'playback_telemetry',
-        currentTime: vid.currentTime,
-        duration: vid.duration,
-        paused: vid.paused
-      });
-    }
+  function playVideoSmoothly(vid) {
+    if (!vid.paused) return;
+    vid.play().catch(() => {
+      vid.muted = true;
+      vid.play().catch(() => {});
+    });
   }
 
-  async function syncPresentationState(media, forceLocalReload = false) {
-    if (!media || typeof media !== 'object') return;
-    state.allowPopupsOverVideo = media.allowPopupsOverVideo !== false;
+  async function applyMediaState(media, isDirectBroadcast = false) {
+    if (!media) return;
+    const vid = dom.presentationVideo;
+    const targetMode = media.targetMode || 'main_only';
+    const shouldShowOnThisScreen = Boolean(media.active) && (
+      targetMode === 'all_screens' || state.isMainScreen
+    );
 
-    const isActive = Boolean(media.active);
-    dom.presentationOverlay.classList.toggle('active', isActive);
-
-    if (!isActive) {
-      if (!dom.presentationVideo.paused) {
-        dom.presentationVideo.pause();
-      }
+    if (!shouldShowOnThisScreen) {
+      dom.mediaStageOverlay.classList.remove('active');
+      if (!vid.paused) vid.pause();
       return;
     }
 
+    const isNewCmd = isDirectBroadcast || (media.commandId && media.commandId !== state.lastMediaCommandId);
+    if (media.commandId) {
+      state.lastMediaCommandId = media.commandId;
+    }
+
     const sourceType = media.sourceType || 'local';
-    if (sourceType === 'online') {
-      const url = String(media.url || '').trim();
-      if (!url) {
-        dom.presentationStatusMsg.style.display = 'flex';
-        return;
-      }
-      dom.presentationStatusMsg.style.display = 'none';
-      if (state.appliedMediaSrcKey !== `online:${url}`) {
-        state.appliedMediaSrcKey = `online:${url}`;
-        dom.presentationVideo.src = url;
-        dom.presentationVideo.load();
+    if (sourceType === 'online' && media.url) {
+      if (state.appliedOnlineMediaUrl !== media.url) {
+        state.appliedOnlineMediaUrl = media.url;
+        vid.src = media.url;
+        vid.load();
       }
     } else {
-      if (forceLocalReload || !state.appliedMediaSrcKey.startsWith('local:')) {
-        const record = await loadLocalMediaBlob();
-        if (record && record.blob) {
-          if (state.localObjectUrl) URL.revokeObjectURL(state.localObjectUrl);
-          state.localObjectUrl = URL.createObjectURL(record.blob);
-          state.appliedMediaSrcKey = `local:${record.updatedAt || Date.now()}`;
-          dom.presentationVideo.src = state.localObjectUrl;
-          dom.presentationVideo.load();
-          dom.presentationStatusMsg.style.display = 'none';
-        } else {
-          dom.presentationStatusMsg.style.display = 'flex';
-        }
-      }
+      state.appliedOnlineMediaUrl = '';
+      await ensureLocalVideoLoaded(false);
     }
 
-    if (typeof media.volume === 'number') {
-      dom.presentationVideo.volume = Math.max(0, Math.min(1, media.volume));
-    }
-    dom.presentationVideo.muted = Boolean(media.muted) || !state.soundEnabled;
+    dom.mediaStageOverlay.classList.add('active');
 
-    const cmdId = Number(media.commandId) || 0;
-    if (cmdId > state.lastMediaCommandId) {
-      state.lastMediaCommandId = cmdId;
+    const vol = typeof media.volume === 'number' ? Math.max(0, Math.min(1, media.volume)) : 1;
+    if (Math.abs(vid.volume - vol) > 0.01) {
+      vid.volume = vol;
+    }
+    const wantMuted = Boolean(media.muted) || !state.soundEnabled;
+    if (vid.muted !== wantMuted) {
+      vid.muted = wantMuted;
+    }
+
+    if (isNewCmd) {
       if (typeof media.seekTo === 'number' && !isNaN(media.seekTo)) {
-        dom.presentationVideo.currentTime = Math.max(0, media.seekTo);
+        if (Math.abs((vid.currentTime || 0) - media.seekTo) > 0.35) {
+          vid.currentTime = Math.max(0, media.seekTo);
+        }
       } else if (typeof media.seekDelta === 'number' && !isNaN(media.seekDelta)) {
-        dom.presentationVideo.currentTime = Math.max(0, dom.presentationVideo.currentTime + media.seekDelta);
+        const dur = vid.duration || Infinity;
+        vid.currentTime = Math.max(0, Math.min(dur, (vid.currentTime || 0) + media.seekDelta));
       }
     }
 
     if (media.playing) {
-      if (dom.presentationVideo.paused && dom.presentationVideo.src) {
-        dom.presentationVideo.play().catch(() => {
-          dom.presentationVideo.muted = true;
-          dom.presentationVideo.play().then(() => {
-            if (!media.muted && state.soundEnabled) {
-              setTimeout(() => { dom.presentationVideo.muted = false; }, 150);
-            }
-          }).catch(() => {});
-        });
-      }
-    } else if (!dom.presentationVideo.paused) {
-      dom.presentationVideo.pause();
+      playVideoSmoothly(vid);
+    } else if (!vid.paused) {
+      vid.pause();
     }
-  }
-
-  function updateResponsiveLayout() {
-    const w = window.innerWidth;
-    const h = Math.max(1, window.innerHeight);
-    const ratio = w / h;
-
-    let cols = 2;
-    if (ratio >= 2.15 && w >= 1200) {
-      cols = 3;
-    } else if (ratio < 1.15 || w < 900) {
-      cols = 1;
-    }
-    document.documentElement.style.setProperty('--wing-cols', String(cols));
-    resizeConfettiCanvas();
-    fitVideoFrameToAspect();
   }
 
   function hexToRgb(hex) {
@@ -1225,6 +1203,25 @@ const DisplayApp = (() => {
     }[m]));
   }
 
+  function updateResponsiveLayout() {
+    const w = window.innerWidth;
+    const h = Math.max(1, window.innerHeight);
+    const ratio = w / h;
+
+    let cols = 2;
+    if (ratio >= 2.15 && w >= 1200) {
+      cols = 3;
+    } else if (ratio < 1.25 || w < 960) {
+      cols = 1;
+    }
+
+    if (cols !== state.wingCols) {
+      state.wingCols = cols;
+      state.lastRenderedHash = '';
+    }
+    document.documentElement.style.setProperty('--wing-cols', String(cols));
+  }
+
   function animateValue(el, start, end, duration = 800) {
     if (start === end) {
       el.textContent = formatILS(end);
@@ -1248,9 +1245,10 @@ const DisplayApp = (() => {
   function animateWings(now) {
     const dt = Math.min((now - state.lastFrameTime) / 1000, 0.1);
     state.lastFrameTime = now;
-    const popupActive = dom.popupOverlay.classList.contains('active');
+    const popupActive = dom.popupOverlay.classList.contains('is-visible');
+    const mediaActive = dom.mediaStageOverlay.classList.contains('active');
 
-    if (state.autoScrollEnabled && !popupActive) {
+    if (state.autoScrollEnabled && !popupActive && !mediaActive) {
       ['right', 'left'].forEach(side => {
         const vp = dom[side + 'WingViewport'];
         const tr = dom[side + 'WingTrack'];
@@ -1318,10 +1316,14 @@ const DisplayApp = (() => {
           dom.centerCampaignLogo.style.display = 'block';
           dom.centerFallbackEmblem.style.display = 'none';
         };
+        dom.popupLogo.onerror = () => {
+          dom.popupLogo.style.display = 'none';
+        };
+        dom.popupLogo.onload = () => {
+          dom.popupLogo.style.display = 'block';
+        };
         dom.centerCampaignLogo.src = logoUrl;
-        dom.popupLogo.onerror = () => { dom.popupLogo.style.display = 'none'; };
         dom.popupLogo.src = logoUrl;
-        dom.popupLogo.style.display = 'block';
       } else {
         dom.centerCampaignLogo.removeAttribute('src');
         dom.centerCampaignLogo.style.display = 'none';
@@ -1397,7 +1399,7 @@ const DisplayApp = (() => {
     resizeConfettiCanvas();
 
     const colors = [state.activeAccentHex, adjustHex(state.activeAccentHex, 1.5), '#ffffff', '#f5ebd6'];
-    const pieces = Array.from({ length: 130 }, () => ({
+    const pieces = Array.from({ length: 120 }, () => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height - canvas.height,
       w: Math.random() * 10 + 6,
@@ -1434,68 +1436,76 @@ const DisplayApp = (() => {
     state.confettiRafId = requestAnimationFrame(frame);
   }
 
-  function renderLatestPledgerBox(item, withArrivePulse = false) {
-    if (!item) {
-      dom.latestName.textContent = 'ממתין להתחייבות';
-      dom.latestAmount.textContent = '₪0';
-      dom.latestNote.style.display = 'none';
+  function renderLatestDock(donor) {
+    if (!donor) {
+      dom.latestDonorName.textContent = 'ממתין להתחייבות';
+      dom.latestDonorAmount.style.display = 'inline';
+      dom.latestDonorAmount.textContent = '₪0';
+      dom.latestDonorNote.style.display = 'none';
       return;
     }
-    dom.latestName.textContent = item.name || '';
-    dom.latestAmount.textContent = formatILS(item.pledged || 0);
-    if (item.note) {
-      dom.latestNote.style.display = 'inline';
-      dom.latestNote.textContent = '• ' + item.note;
+    dom.latestDonorName.textContent = donor.name || '';
+    if (Number(donor.pledged || 0) > 0) {
+      dom.latestDonorAmount.style.display = 'inline';
+      dom.latestDonorAmount.textContent = formatILS(donor.pledged);
     } else {
-      dom.latestNote.style.display = 'none';
+      dom.latestDonorAmount.style.display = 'none';
     }
-    if (withArrivePulse) {
-      dom.latestPledgerCard.classList.remove('pulse-arrive');
-      void dom.latestPledgerCard.offsetWidth;
-      dom.latestPledgerCard.classList.add('pulse-arrive');
+    if (donor.note) {
+      dom.latestDonorNote.style.display = 'inline';
+      dom.latestDonorNote.textContent = '• ' + donor.note;
+    } else {
+      dom.latestDonorNote.style.display = 'none';
     }
   }
 
-  function shrinkPopupIntoLatestCard() {
+  function dockPopupToLatestCard(incomingDonor) {
     const card = dom.popupBrickCard;
-    const target = dom.latestPledgerCard;
-    if (!card || !target) {
-      dom.popupOverlay.classList.remove('active', 'shrinking-to-target');
-      return;
+    const dock = dom.latestDonorDock;
+    const cardRect = card.getBoundingClientRect();
+    const dockRect = dock.getBoundingClientRect();
+
+    if (cardRect.width > 0 && dockRect.width > 0) {
+      const cardCenterX = cardRect.left + cardRect.width / 2;
+      const cardCenterY = cardRect.top + cardRect.height / 2;
+      const dockCenterX = dockRect.left + dockRect.width / 2;
+      const dockCenterY = dockRect.top + dockRect.height / 2;
+
+      const dx = dockCenterX - cardCenterX;
+      const dy = dockCenterY - cardCenterY;
+      const sx = Math.max(0.25, dockRect.width / cardRect.width);
+      const sy = Math.max(0.2, dockRect.height / cardRect.height);
+
+      dom.popupOverlay.classList.add('is-docking');
+      card.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+      card.style.opacity = '0';
+    } else {
+      dom.popupOverlay.classList.remove('is-visible');
     }
 
-    const cardRect = card.getBoundingClientRect();
-    const targetRect = target.getBoundingClientRect();
-
-    const cardCenterX = cardRect.left + cardRect.width / 2;
-    const cardCenterY = cardRect.top + cardRect.height / 2;
-    const targetCenterX = targetRect.left + targetRect.width / 2;
-    const targetCenterY = targetRect.top + targetRect.height / 2;
-
-    const deltaX = targetCenterX - cardCenterX;
-    const deltaY = targetCenterY - cardCenterY;
-    const scaleX = Math.max(0.25, targetRect.width / Math.max(1, cardRect.width));
-    const scaleY = Math.max(0.25, targetRect.height / Math.max(1, cardRect.height));
-    const targetScale = Math.min(scaleX, scaleY);
-
-    dom.popupOverlay.classList.add('shrinking-to-target');
-    card.style.transform = `translate(${deltaX}px, ${deltaY}px) scale(${targetScale})`;
-
-    state.shrinkTimeout = setTimeout(() => {
-      dom.popupOverlay.classList.remove('active', 'shrinking-to-target');
+    if (state.dockTimeout) clearTimeout(state.dockTimeout);
+    state.dockTimeout = setTimeout(() => {
+      dom.popupOverlay.classList.remove('is-visible', 'is-docking');
       card.style.transform = '';
-      if (state.latestPledger) {
-        renderLatestPledgerBox(state.latestPledger, true);
+      card.style.opacity = '';
+
+      if (incomingDonor) {
+        state.latestDonorSnapshot = incomingDonor;
+        renderLatestDock(incomingDonor);
+        dock.classList.add('dock-flash');
+        setTimeout(() => dock.classList.remove('dock-flash'), 650);
       }
-    }, 700);
+    }, 730);
   }
 
   function showPopup(popup) {
+    const card = dom.popupBrickCard;
     if (state.popupTimeout) clearTimeout(state.popupTimeout);
-    if (state.shrinkTimeout) clearTimeout(state.shrinkTimeout);
+    if (state.dockTimeout) clearTimeout(state.dockTimeout);
 
-    dom.popupOverlay.classList.remove('shrinking-to-target');
-    dom.popupBrickCard.style.transform = '';
+    dom.popupOverlay.classList.remove('is-docking');
+    card.style.transform = '';
+    card.style.opacity = '';
 
     dom.popupBadge.textContent = popup.type === 'custom' ? 'הודעה מיוחדת' : 'התחייבות חדשה לבניין!';
     dom.popupTitle.textContent = popup.title || '';
@@ -1508,14 +1518,20 @@ const DisplayApp = (() => {
     }
 
     dom.popupNote.textContent = popup.note || '';
-    dom.popupOverlay.classList.add('active');
+    dom.popupOverlay.classList.add('is-visible');
 
     const durationMs = (popup.duration || 7) * 1000;
     playCelebrationChime();
-    launchConfetti(Math.min(durationMs, 5500));
+    launchConfetti(durationMs);
+
+    const incomingDonor = {
+      name: popup.title || '',
+      pledged: Number(popup.amount || 0),
+      note: popup.note || ''
+    };
 
     state.popupTimeout = setTimeout(() => {
-      shrinkPopupIntoLatestCard();
+      dockPopupToLatestCard(incomingDonor);
     }, durationMs);
   }
 
@@ -1536,7 +1552,6 @@ const DisplayApp = (() => {
 
   function renderState(data) {
     applyBranding(data);
-    syncPresentationState(data.media, false);
     dom.eventTitle.textContent = data.title || 'קרן הבניין • והראנו בבנינו';
     dom.eventSubtitle.textContent = data.subtitle || '';
 
@@ -1572,11 +1587,19 @@ const DisplayApp = (() => {
       dom.rank1Note.style.display = 'none';
     }
 
-    const sortedByLatest = [...activePledgers].sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
-    const newest = sortedByLatest[0] || null;
-    state.latestPledger = newest;
-    if (!dom.popupOverlay.classList.contains('active')) {
-      renderLatestPledgerBox(newest, false);
+    const latestByTime = [...activePledgers].sort(
+      (a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0)
+    )[0];
+
+    const popupBusy = dom.popupOverlay.classList.contains('is-visible') || dom.popupOverlay.classList.contains('is-docking');
+    if (!popupBusy) {
+      if (latestByTime) {
+        renderLatestDock(latestByTime);
+      } else if (state.latestDonorSnapshot) {
+        renderLatestDock(state.latestDonorSnapshot);
+      } else {
+        renderLatestDock(null);
+      }
     }
 
     const newHash = JSON.stringify(activePledgers.map(p => [p.code, p.name, p.pledged, p.note]));
@@ -1584,7 +1607,8 @@ const DisplayApp = (() => {
       state.lastRenderedHash = newHash;
 
       const rest = activePledgers.slice(1);
-      const splitIndex = Math.max(MIN_RIGHT_BRICKS, Math.ceil(rest.length / 2));
+      const minRight = state.wingCols * 6;
+      const splitIndex = Math.max(minRight, Math.ceil(rest.length / 2));
       const rightItems = rest.slice(0, splitIndex);
       const leftItems = rest.slice(splitIndex);
 
@@ -1597,16 +1621,20 @@ const DisplayApp = (() => {
         .join('');
     }
 
+    const mediaObj = data.media || null;
+    applyMediaState(mediaObj, false);
+
     if (data.popup && data.popup.id && data.popup.title) {
-      const incomingId = Number(data.popup.id) || 0;
+      const incomingId = Number(data.popup.id);
+      const mediaBlocksPopup = Boolean(mediaObj && mediaObj.active && mediaObj.allowPopupsOverVideo === false);
       if (incomingId > state.lastPopupId) {
         state.lastPopupId = incomingId;
         try {
-          localStorage.setItem(LAST_POPUP_STORAGE_KEY, String(incomingId));
-        } catch (e) {}
-        const ageSec = Math.floor(Date.now() / 1000) - (Number(data.popup.timestamp) || 0);
-        const videoBlocking = dom.presentationOverlay.classList.contains('active') && !state.allowPopupsOverVideo;
-        if (ageSec < 120 && !videoBlocking) {
+          localStorage.setItem(POPUP_STORAGE_KEY, String(incomingId));
+        } catch (err) {}
+
+        const ageSec = Math.floor(Date.now() / 1000) - (data.popup.timestamp || 0);
+        if (ageSec < 120 && !mediaBlocksPopup) {
           showPopup(data.popup);
         }
       }
@@ -1622,31 +1650,11 @@ const DisplayApp = (() => {
   }
 
   function bindEvents() {
-    dom.presentationVideo.addEventListener('loadedmetadata', fitVideoFrameToAspect);
-    dom.presentationVideo.addEventListener('timeupdate', broadcastPlaybackTelemetry);
-    dom.presentationVideo.addEventListener('play', broadcastPlaybackTelemetry);
-    dom.presentationVideo.addEventListener('pause', broadcastPlaybackTelemetry);
-
-    if ('BroadcastChannel' in window) {
-      state.broadcastChannel = new BroadcastChannel('dinner_media_channel');
-      state.broadcastChannel.onmessage = e => {
-        const msg = e.data || {};
-        if (msg.type === 'local_file_updated') {
-          syncPresentationState({ active: true, sourceType: 'local', playing: false }, true);
-        } else if (msg.type === 'media_command' && msg.media) {
-          syncPresentationState(msg.media, false);
-        } else if (msg.type === 'seek_relative' && dom.presentationVideo.src) {
-          dom.presentationVideo.currentTime = Math.max(0, dom.presentationVideo.currentTime + (Number(msg.delta) || 0));
-        } else if (msg.type === 'seek_absolute' && dom.presentationVideo.src) {
-          dom.presentationVideo.currentTime = Math.max(0, Number(msg.time) || 0);
-        } else if (msg.type === 'volume_change') {
-          dom.presentationVideo.volume = Math.max(0, Math.min(1, Number(msg.volume)));
-          dom.presentationVideo.muted = Boolean(msg.muted);
-        } else if (msg.type === 'mute_toggle') {
-          dom.presentationVideo.muted = Boolean(msg.muted);
-        }
-      };
-    }
+    dom.mainScreenToggleBtn.addEventListener('click', () => {
+      state.isMainScreen = !state.isMainScreen;
+      localStorage.setItem(MAIN_SCREEN_FLAG_KEY, state.isMainScreen ? '1' : '0');
+      updateMainScreenButtonUi();
+    });
 
     dom.scrollToggleBtn.addEventListener('click', () => {
       state.autoScrollEnabled = !state.autoScrollEnabled;
@@ -1658,9 +1666,45 @@ const DisplayApp = (() => {
       dom.soundToggleBtn.classList.toggle('is-off', !state.soundEnabled);
       dom.soundIconOn.style.display = state.soundEnabled ? 'block' : 'none';
       dom.soundIconOff.style.display = state.soundEnabled ? 'none' : 'block';
+      dom.presentationVideo.muted = !state.soundEnabled;
     });
 
     dom.fullscreenBtn.addEventListener('click', toggleFullScreen);
+
+    dom.presentationVideo.addEventListener('loadedmetadata', fitVideoFrameToAspect);
+    dom.presentationVideo.addEventListener('timeupdate', () => {
+      if (state.mediaChannel && dom.mediaStageOverlay.classList.contains('active')) {
+        state.mediaChannel.postMessage({
+          type: 'playback_telemetry',
+          currentTime: dom.presentationVideo.currentTime || 0,
+          duration: dom.presentationVideo.duration || 0,
+          paused: dom.presentationVideo.paused
+        });
+      }
+    });
+
+    if (state.mediaChannel) {
+      state.mediaChannel.onmessage = async e => {
+        const msg = e.data;
+        if (!msg) return;
+        const vid = dom.presentationVideo;
+        if (msg.type === 'local_file_updated') {
+          await ensureLocalVideoLoaded(true);
+        } else if (msg.type === 'media_command' && msg.media) {
+          await applyMediaState(msg.media, true);
+        } else if (msg.type === 'seek_relative') {
+          const dur = vid.duration || Infinity;
+          vid.currentTime = Math.max(0, Math.min(dur, (vid.currentTime || 0) + Number(msg.delta || 0)));
+        } else if (msg.type === 'seek_absolute') {
+          vid.currentTime = Math.max(0, Number(msg.time || 0));
+        } else if (msg.type === 'volume_change') {
+          vid.volume = Math.max(0, Math.min(1, Number(msg.volume ?? 1)));
+          vid.muted = Boolean(msg.muted);
+        } else if (msg.type === 'mute_toggle') {
+          vid.muted = Boolean(msg.muted);
+        }
+      };
+    }
 
     document.addEventListener('keydown', e => {
       if (e.key === 'f' || e.key === 'F' || e.key === 'כ') {
@@ -1668,7 +1712,11 @@ const DisplayApp = (() => {
       }
     });
 
-    window.addEventListener('resize', updateResponsiveLayout);
+    window.addEventListener('resize', () => {
+      updateResponsiveLayout();
+      resizeConfettiCanvas();
+      fitVideoFrameToAspect();
+    });
   }
 
   async function pollServer() {
@@ -1686,6 +1734,7 @@ const DisplayApp = (() => {
 
   function init() {
     cacheDom();
+    updateMainScreenButtonUi();
     updateResponsiveLayout();
     bindEvents();
     requestAnimationFrame(animateWings);
