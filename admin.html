@@ -123,9 +123,66 @@ body {
   display: flex;
 }
 
+.sub-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: rgba(9, 18, 43, 0.72);
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.sub-tab-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.sub-tab-btn:hover {
+  color: var(--gold-light);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sub-tab-btn.active {
+  background: rgba(212, 175, 55, 0.2);
+  border-color: var(--gold);
+  color: var(--gold-light);
+}
+
+.sub-panel {
+  display: none;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sub-panel.active {
+  display: flex;
+}
+
+.next-code-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #6ee7b7;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
 .grid-2 {
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
+  grid-template-columns: 1.05fr 0.95fr;
   gap: 20px;
 }
 
@@ -463,10 +520,10 @@ th {
   </div>
 
   <div class="nav-tabs" id="navTabs">
-    <button type="button" class="tab-btn active" data-tab="goalsTab">1. עדכון יעדים ופופ-אפ</button>
-    <button type="button" class="tab-btn" data-tab="fundraisersTab">2. ניהול מתרימים (ייבוא / ייצוא / איפוס)</button>
+    <button type="button" class="tab-btn active" data-tab="goalsTab">1. עדכון יעדים והוספת מתרים</button>
+    <button type="button" class="tab-btn" data-tab="popupTab">2. שיגור הודעה כללית (פופ-אפ)</button>
     <button type="button" class="tab-btn" data-tab="presentationTab">3. הקרנת מצגת / וידאו (Online & Offline)</button>
-    <button type="button" class="tab-btn" data-tab="settingsTab">4. הגדרות, מיתוג וגיבוי</button>
+    <button type="button" class="tab-btn" data-tab="settingsTab">4. הגדרות, מיתוג, פונטים וניהול נתונים</button>
   </div>
 
   <div id="goalsTab" class="tab-panel active">
@@ -520,33 +577,51 @@ th {
       </div>
 
       <div class="card">
-        <h2>שיגור פופ-אפ חופשי למסך הראשי</h2>
-        <div class="form-group">
-          <label>כותרת ראשית בפופ-אפ</label>
-          <input type="text" id="popTitle" placeholder="לדוגמה: הכרזה מיוחדת / ברכת הדרך">
-        </div>
+        <h2>
+          <span>הוסף מתרים חדש</span>
+          <span class="next-code-badge" id="nextCodeHint">מספר זמין הבא: 1</span>
+        </h2>
+
         <div class="row-inputs">
           <div class="form-group">
-            <label>סכום להצגה ב-₪ (אופציונלי)</label>
-            <input type="number" id="popAmount" placeholder="0" min="0">
+            <label>מספר מתרים (מוזן אוטומטית) *</label>
+            <input type="text" id="quickFrCode" placeholder="101">
           </div>
           <div class="form-group">
-            <label>משך תצוגה (שניות)</label>
-            <input type="number" id="popDuration" value="8" min="3" max="30">
+            <label>שם המתרים *</label>
+            <input type="text" id="quickFrName" placeholder="הקלד שם מלא...">
           </div>
         </div>
-        <div class="form-group">
-          <label>טקסט משנה מתחת</label>
-          <input type="text" id="popNote" placeholder="שורת טקסט נוספת...">
+
+        <div class="row-inputs">
+          <div class="form-group">
+            <label>סכום התחייבות בשקלים (₪)</label>
+            <input type="number" id="quickFrAmount" placeholder="0" min="0" step="100">
+          </div>
+          <div class="form-group">
+            <label>טקסט / הקדשה מתחת לשם (אופציונלי)</label>
+            <input type="text" id="quickFrNote" placeholder="לדוגמה: לע״נ / שולחן כבוד">
+          </div>
         </div>
-        <button type="button" class="btn btn-gold" id="sendPopupBtn">שגר פופ-אפ למסך כעת</button>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="quickFrTriggerPopup" checked>
+          הקפץ פופ-אפ חגיגי על המסך הראשי (כאשר הוזן סכום גדול מ-0)
+        </label>
+
+        <div style="display:flex; gap:10px; margin-top:14px;">
+          <button type="button" class="btn btn-gold" id="quickAddFrBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>הוסף מתרים ועדכן מסך</span>
+          </button>
+        </div>
       </div>
     </div>
 
     <div class="card">
       <h2>
-        <span>סטטוס יעדים נוכחי (מתרימים על ₪0 מוסתרים מהמסך הראשי)</span>
-        <input type="text" id="tableSearchGoals" placeholder="סינון טבלה..." style="width:220px; padding:6px 12px; font-size:0.9rem;">
+        <span>מאגר כלל המתרימים הרשומים במערכת (מתרימים על ₪0 מוסתרים מהמסך)</span>
+        <input type="text" id="tableSearchGoals" placeholder="חיפוש לפי שם או מספר..." style="width:240px; padding:6px 12px; font-size:0.9rem;">
       </h2>
       <div style="overflow-x:auto;">
         <table>
@@ -557,7 +632,7 @@ th {
               <th>יעד אישי (₪)</th>
               <th>טקסט מתחת</th>
               <th>סטטוס מסך</th>
-              <th>פעולה מהירה</th>
+              <th>ניהול ופעולה מהירה</th>
             </tr>
           </thead>
           <tbody id="goalsTableBody"></tbody>
@@ -566,84 +641,31 @@ th {
     </div>
   </div>
 
-  <div id="fundraisersTab" class="tab-panel">
-    <div class="grid-2">
-      <div class="card">
-        <h2 id="frFormTitle">הוספה / עריכת פרטי מתרים</h2>
-        <input type="hidden" id="frOrigCode">
-        <div class="row-inputs">
-          <div class="form-group">
-            <label>מספר מתרים (מזהה ייחודי, מוסתר מהמסך) *</label>
-            <input type="text" id="frCode" placeholder="לדוגמה: 101">
-          </div>
-          <div class="form-group">
-            <label>שם המתרים *</label>
-            <input type="text" id="frName" placeholder="שם מלא">
-          </div>
+  <div id="popupTab" class="tab-panel">
+    <div class="card" style="max-width:760px; width:100%; margin:0 auto;">
+      <h2>שיגור הודעה כללית / פופ-אפ חופשי למסך הראשי</h2>
+      <div class="form-group">
+        <label>כותרת ראשית בפופ-אפ *</label>
+        <input type="text" id="popTitle" placeholder="לדוגמה: הכרזה מיוחדת / ברכת הדרך / הגענו ליעד!">
+      </div>
+      <div class="row-inputs">
+        <div class="form-group">
+          <label>סכום להצגה ב-₪ (אופציונלי)</label>
+          <input type="number" id="popAmount" placeholder="0" min="0">
         </div>
-        <div style="display:flex; gap:10px;">
-          <button type="button" class="btn btn-gold" id="saveFrBtn">שמור מתרים</button>
-          <button type="button" class="btn btn-outline" id="frCancelBtn" style="display:none;">ביטול עריכה</button>
-        </div>
-
-        <div class="danger-zone">
-          <div style="font-weight:800; color:#fca5a5; margin-bottom:6px;">איפוס מתרימים (דורש סיסמת ניהול)</div>
-          <div style="font-size:0.85rem; color:var(--muted); margin-bottom:12px;">
-            ניתן לאפס את כל הסכומים ל-₪0 תוך שמירת שמות המתרימים, או למחוק את כל הרשימה לחלוטין.
-          </div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-danger btn-sm" data-reset-mode="zero_goals">אפס יעדים לכל המתרימים (₪0)</button>
-            <button type="button" class="btn btn-danger-solid btn-sm" data-reset-mode="delete_all">מחק את כל המתרימים</button>
-          </div>
+        <div class="form-group">
+          <label>משך תצוגה (שניות)</label>
+          <input type="number" id="popDuration" value="8" min="3" max="30">
         </div>
       </div>
-
-      <div class="card">
-        <h2>ייבוא וייצוא רשימת מתרימים (CSV / Excel)</h2>
-        <div class="upload-zone">
-          <p style="margin-bottom:8px; color:var(--gold-light); font-weight:700;">העלאת קובץ CSV (מספר מתרים, שם מתרים, ויעד אישי אופציונלי)</p>
-          <p style="font-size:0.85rem; color:var(--muted); margin-bottom:14px;" id="csvHelpText">
-            כשהסימון למטה כבוי, ייובאו רק מספר מתרים ושם מתרים בלי לשנות יעדים קיימים.
-          </p>
-
-          <label class="csv-option-box">
-            <input type="checkbox" id="csvIncludeGoals">
-            <span>כלול גם ייבוא יעדים אישיים (עמודה 3 בקובץ CSV)</span>
-          </label>
-
-          <input type="file" id="csvFileInput" accept=".csv,.txt" style="display:none;">
-          <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-            <button type="button" class="btn btn-gold" id="triggerCsvBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              <span>בחר קובץ CSV לייבוא</span>
-            </button>
-            <button type="button" class="btn btn-outline" id="exportCsvBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>ייצא את כל המתרימים ל-CSV</span>
-            </button>
-          </div>
-        </div>
+      <div class="form-group">
+        <label>טקסט משנה מתחת</label>
+        <input type="text" id="popNote" placeholder="שורת טקסט נוספת שתוצג מתחת לכותרת...">
       </div>
-    </div>
-
-    <div class="card">
-      <h2>
-        <span>מאגר כלל המתרימים הרשומים במערכת</span>
-        <input type="text" id="tableSearchFr" placeholder="חיפוש מתרים..." style="width:220px; padding:6px 12px; font-size:0.9rem;">
-      </h2>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>מספר מתרים</th>
-              <th>שם מתרים</th>
-              <th>יעד אישי נוכחי</th>
-              <th>ניהול</th>
-            </tr>
-          </thead>
-          <tbody id="fundraisersTableBody"></tbody>
-        </table>
-      </div>
+      <button type="button" class="btn btn-gold" id="sendPopupBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        <span>שגר הודעה למסך הראשי כעת</span>
+      </button>
     </div>
   </div>
 
@@ -750,16 +772,25 @@ th {
   </div>
 
   <div id="settingsTab" class="tab-panel">
-    <div class="grid-2">
+    <div class="sub-tabs" id="settingsSubTabs">
+      <button type="button" class="sub-tab-btn active" data-subtab="subTabBranding">הגדרות קמפיין ומיתוג</button>
+      <button type="button" class="sub-tab-btn" data-subtab="subTabFonts">פונטים (כותרות ומתרימים)</button>
+      <button type="button" class="sub-tab-btn" data-subtab="subTabImportReset">ייבוא, ייצוא ואיפוס מתרימים</button>
+      <button type="button" class="sub-tab-btn" data-subtab="subTabBackup">גיבוי ושחזור נתוני שרת</button>
+    </div>
+
+    <div id="subTabBranding" class="sub-panel active">
       <div class="card">
         <h2>הגדרות קמפיין ומיתוג המסך הראשי</h2>
-        <div class="form-group">
-          <label>שם הקמפיין (כותרת ראשית במסך)</label>
-          <input type="text" id="setTitle">
-        </div>
-        <div class="form-group">
-          <label>כותרת משנה</label>
-          <input type="text" id="setSubtitle">
+        <div class="row-inputs">
+          <div class="form-group">
+            <label>שם הקמפיין (כותרת ראשית במסך)</label>
+            <input type="text" id="setTitle">
+          </div>
+          <div class="form-group">
+            <label>כותרת משנה</label>
+            <input type="text" id="setSubtitle">
+          </div>
         </div>
         <div class="form-group">
           <label>יעד הקמפיין הכללי בשקלים (₪)</label>
@@ -805,8 +836,112 @@ th {
 
         <button type="button" class="btn btn-gold" id="saveSettingsBtn">שמור הגדרות ומיתוג</button>
       </div>
+    </div>
 
-      <div class="card">
+    <div id="subTabFonts" class="sub-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>פונט לכותרות הראשיות והסכומים</h2>
+          <div class="form-group">
+            <label>בחר פונט מוכן לכותרות הראשיות</label>
+            <select id="setHeadingFontFamily">
+              <option value="Heebo">Heebo (מודרני וחד — ברירת מחדל)</option>
+              <option value="Frank Ruhl Libre">Frank Ruhl Libre (תורני ומלכותי)</option>
+              <option value="Suez One">Suez One (כותרות עבות ומרשימות)</option>
+              <option value="Secular One">Secular One (נקי ומודגש)</option>
+              <option value="Rubik">Rubik (עגול ומודרני)</option>
+              <option value="Assistant">Assistant (קלאסי וברור)</option>
+              <option value="David Libre">David Libre (סגנון ספרותי)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>או העלה קובץ פונט מותאם אישית (WOFF2 / TTF / OTF)</label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+              <input type="file" id="headingFontFileInput" accept=".woff2,.woff,.ttf,.otf" style="display:none;">
+              <button type="button" class="btn btn-outline btn-sm" id="triggerHeadingFontBtn">העלה קובץ פונט לכותרות</button>
+              <button type="button" class="btn btn-danger btn-sm" id="clearHeadingFontBtn">נקה פונט מותאם</button>
+            </div>
+            <input type="text" id="setHeadingFontUrl" dir="ltr" placeholder="קישור לפונט מותאם (מתמלא אוטומטית בהעלאה)" style="text-align:left;">
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>פונט לטקסטים ולשמות המתרימים</h2>
+          <div class="form-group">
+            <label>בחר פונט מוכן לשמות המתרימים וההקדשות</label>
+            <select id="setDonorFontFamily">
+              <option value="Heebo">Heebo (מודרני וחד — ברירת מחדל)</option>
+              <option value="Assistant">Assistant (קריא וברור למרחוק)</option>
+              <option value="Rubik">Rubik (עגול ומודרני)</option>
+              <option value="Frank Ruhl Libre">Frank Ruhl Libre (תורני ומלכותי)</option>
+              <option value="Secular One">Secular One (מודגש ובולט)</option>
+              <option value="Suez One">Suez One (עבה ומרשים)</option>
+              <option value="David Libre">David Libre (סגנון ספרותי)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>או העלה קובץ פונט מותאם אישית (WOFF2 / TTF / OTF)</label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+              <input type="file" id="donorFontFileInput" accept=".woff2,.woff,.ttf,.otf" style="display:none;">
+              <button type="button" class="btn btn-outline btn-sm" id="triggerDonorFontBtn">העלה קובץ פונט למתרימים</button>
+              <button type="button" class="btn btn-danger btn-sm" id="clearDonorFontBtn">נקה פונט מותאם</button>
+            </div>
+            <input type="text" id="setDonorFontUrl" dir="ltr" placeholder="קישור לפונט מותאם (מתמלא אוטומטית בהעלאה)" style="text-align:left;">
+          </div>
+        </div>
+      </div>
+      <div>
+        <button type="button" class="btn btn-gold" id="saveFontsBtn">שמור והחל פונטים על המסך הראשי</button>
+      </div>
+    </div>
+
+    <div id="subTabImportReset" class="sub-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>ייבוא וייצוא רשימת מתרימים (CSV / Excel)</h2>
+          <div class="upload-zone">
+            <p style="margin-bottom:8px; color:var(--gold-light); font-weight:700;">העלאת קובץ CSV (מספר מתרים, שם מתרים, ויעד אישי אופציונלי)</p>
+            <p style="font-size:0.85rem; color:var(--muted); margin-bottom:14px;" id="csvHelpText">
+              כשהסימון למטה כבוי, ייובאו רק מספר מתרים ושם מתרים בלי לשנות יעדים קיימים.
+            </p>
+
+            <label class="csv-option-box">
+              <input type="checkbox" id="csvIncludeGoals">
+              <span>כלול גם ייבוא יעדים אישיים (עמודה 3 בקובץ CSV)</span>
+            </label>
+
+            <input type="file" id="csvFileInput" accept=".csv,.txt" style="display:none;">
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+              <button type="button" class="btn btn-gold" id="triggerCsvBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>בחר קובץ CSV לייבוא</span>
+              </button>
+              <button type="button" class="btn btn-outline" id="exportCsvBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>ייצא את כל המתרימים ל-CSV</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>איפוס מתרימים (דורש סיסמת ניהול)</h2>
+          <div class="danger-zone" style="margin-top:0;">
+            <div style="font-weight:800; color:#fca5a5; margin-bottom:8px;">פעולות איפוס מתקדמות</div>
+            <div style="font-size:0.9rem; color:var(--muted); margin-bottom:16px; line-height:1.5;">
+              ניתן לאפס את כל הסכומים ל-₪0 תוך שמירת שמות המתרימים ומספריהם, או למחוק את כל הרשימה לחלוטין.
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-danger" data-reset-mode="zero_goals">אפס יעדים לכל המתרימים (₪0)</button>
+              <button type="button" class="btn btn-danger-solid" data-reset-mode="delete_all">מחק את כל המתרימים</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="subTabBackup" class="sub-panel">
+      <div class="card" style="max-width:760px; width:100%; margin:0 auto;">
         <h2>גיבוי ושחזור מלא של נתוני השרת</h2>
         <p style="color:var(--muted); font-size:0.95rem; margin-bottom:16px; line-height:1.5;">
           כאן ניתן להוריד עותק מלא של נתוני הקמפיין (כולל כל המתרימים, היעדים וההגדרות) למחשב האישי, או לשחזר את המערכת מקובץ גיבוי קודם.
@@ -831,6 +966,25 @@ th {
           </div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="editFrModal">
+  <div class="modal-card" style="border-color: var(--gold);">
+    <h3 style="color: var(--gold-light);">עריכת פרטי מתרים</h3>
+    <input type="hidden" id="editFrOrigCode">
+    <div class="form-group">
+      <label>מספר מתרים *</label>
+      <input type="text" id="editFrCode">
+    </div>
+    <div class="form-group">
+      <label>שם המתרים *</label>
+      <input type="text" id="editFrName">
+    </div>
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;">
+      <button type="button" class="btn btn-outline" id="closeEditFrModalBtn">ביטול</button>
+      <button type="button" class="btn btn-gold" id="saveEditFrModalBtn">שמור שינויים</button>
     </div>
   </div>
 </div>
@@ -878,18 +1032,24 @@ const AdminApp = (() => {
   function cacheDom() {
     [
       'loginBox', 'loginPass', 'loginSubmitBtn', 'loginErr', 'adminApp',
-      'liveSummaryBadge', 'navTabs', 'fastCodeInput', 'fastCodeStatus',
+      'liveSummaryBadge', 'navTabs', 'settingsSubTabs', 'fastCodeInput', 'fastCodeStatus',
       'searchFundraiserInput', 'pledgeSelect', 'pledgeMode', 'pledgeAmount',
-      'pledgeNote', 'pledgeTriggerPopup', 'submitPledgeBtn', 'popTitle',
+      'pledgeNote', 'pledgeTriggerPopup', 'submitPledgeBtn', 'nextCodeHint',
+      'quickFrCode', 'quickFrName', 'quickFrAmount', 'quickFrNote',
+      'quickFrTriggerPopup', 'quickAddFrBtn', 'popTitle',
       'popAmount', 'popDuration', 'popNote', 'sendPopupBtn', 'tableSearchGoals',
-      'goalsTableBody', 'frFormTitle', 'frOrigCode', 'frCode', 'frName',
-      'saveFrBtn', 'frCancelBtn', 'csvHelpText', 'csvIncludeGoals',
-      'csvFileInput', 'triggerCsvBtn', 'exportCsvBtn', 'tableSearchFr',
-      'fundraisersTableBody', 'setTitle', 'setSubtitle', 'setGlobalGoal',
+      'goalsTableBody', 'editFrModal', 'editFrOrigCode', 'editFrCode', 'editFrName',
+      'closeEditFrModalBtn', 'saveEditFrModalBtn', 'csvHelpText', 'csvIncludeGoals',
+      'csvFileInput', 'triggerCsvBtn', 'exportCsvBtn',
+      'setTitle', 'setSubtitle', 'setGlobalGoal',
       'setPrimaryColor', 'resetPrimaryBtn', 'setAccentColor', 'resetAccentBtn',
       'logoFileInput', 'triggerLogoBtn', 'clearLogoBtn', 'setLogoUrl',
       'openLogoUrlBtn', 'logoPreviewWrap', 'logoPreviewImg', 'logoPreviewStatus',
-      'saveSettingsBtn', 'downloadBackupBtn', 'backupRestoreInput',
+      'saveSettingsBtn', 'setHeadingFontFamily', 'headingFontFileInput',
+      'triggerHeadingFontBtn', 'clearHeadingFontBtn', 'setHeadingFontUrl',
+      'setDonorFontFamily', 'donorFontFileInput', 'triggerDonorFontBtn',
+      'clearDonorFontBtn', 'setDonorFontUrl', 'saveFontsBtn',
+      'downloadBackupBtn', 'backupRestoreInput',
       'triggerRestoreBtn', 'resetModal', 'resetModalTitle', 'resetModalDesc',
       'resetConfirmPass', 'resetModalErr', 'closeResetModalBtn',
       'executeResetBtn', 'toast', 'mediaSourceType', 'mediaTargetMode',
@@ -919,6 +1079,32 @@ const AdminApp = (() => {
 
   function findPledgerByCode(code) {
     return (state.data?.pledgers || []).find(p => String(p.code) === String(code));
+  }
+
+  function getNextAvailableCode() {
+    const list = state.data?.pledgers || [];
+    let maxNum = 0;
+    list.forEach(p => {
+      const n = parseInt(String(p.code || '').trim(), 10);
+      if (!isNaN(n) && n > maxNum) {
+        maxNum = n;
+      }
+    });
+    let candidate = maxNum + 1;
+    while (list.some(p => String(p.code) === String(candidate))) {
+      candidate++;
+    }
+    return String(candidate);
+  }
+
+  function refreshNextCodeSuggestion() {
+    const nextCode = getNextAvailableCode();
+    if (dom.nextCodeHint) {
+      dom.nextCodeHint.textContent = `מספר זמין הבא: ${nextCode}`;
+    }
+    if (dom.quickFrCode) {
+      dom.quickFrCode.value = nextCode;
+    }
   }
 
   function showToast(msg) {
@@ -1055,6 +1241,11 @@ const AdminApp = (() => {
     dom.setLogoUrl.value = data.logoUrl || '';
     updateLogoPreview();
 
+    dom.setHeadingFontFamily.value = data.headingFontFamily || 'Heebo';
+    dom.setHeadingFontUrl.value = data.headingFontUrl || '';
+    dom.setDonorFontFamily.value = data.donorFontFamily || 'Heebo';
+    dom.setDonorFontUrl.value = data.donorFontUrl || '';
+
     const media = data.media || {};
     dom.mediaSourceType.value = media.sourceType || 'local';
     dom.mediaTargetMode.value = media.targetMode || 'main_only';
@@ -1083,9 +1274,9 @@ const AdminApp = (() => {
     const activeCount = list.filter(p => Number(p.pledged || 0) > 0).length;
     dom.liveSummaryBadge.textContent = `סה״כ: ₪${Math.round(total).toLocaleString('he-IL')} (${activeCount} פעילים מתוך ${list.length})`;
 
+    refreshNextCodeSuggestion();
     filterFundraiserSelect();
     renderGoalsTable();
-    renderFundraisersTable();
   }
 
   function toggleMediaSourceBoxes() {
@@ -1219,6 +1410,15 @@ const AdminApp = (() => {
     if (target) target.classList.add('active');
   }
 
+  function switchSettingsSubTab(subTabId) {
+    document.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.sub-tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.subtab === subTabId);
+    });
+    const target = document.getElementById(subTabId);
+    if (target) target.classList.add('active');
+  }
+
   function previewFastCode() {
     const code = dom.fastCodeInput.value.trim();
     if (!code) {
@@ -1307,7 +1507,9 @@ const AdminApp = (() => {
           <td>
             <div class="quick-actions">
               <button type="button" class="btn btn-outline btn-sm" data-action="select-goal">עדכן יעד</button>
+              <button type="button" class="btn btn-outline btn-sm" data-action="edit-fr">ערוך פרטים</button>
               ${isVisible ? '<button type="button" class="btn btn-danger btn-sm" data-action="zero-goal">אפס ל-0</button>' : ''}
+              <button type="button" class="btn btn-danger btn-sm" data-action="delete-fr">מחק</button>
             </div>
           </td>
         </tr>
@@ -1397,67 +1599,73 @@ const AdminApp = (() => {
     }
   }
 
-  function renderFundraisersTable() {
-    const q = dom.tableSearchFr.value.trim().toLowerCase();
-    const list = sortByCode(state.data?.pledgers || [])
-      .filter(p => String(p.code).toLowerCase().includes(q) || String(p.name).toLowerCase().includes(q));
+  async function quickAddFundraiser() {
+    const code = dom.quickFrCode.value.trim();
+    const name = dom.quickFrName.value.trim();
+    const amount = Number(dom.quickFrAmount.value) || 0;
+    const note = dom.quickFrNote.value.trim();
+    const triggerPopup = dom.quickFrTriggerPopup.checked;
 
-    if (list.length === 0) {
-      dom.fundraisersTableBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--muted);">אין מתרימים במאגר</td></tr>';
-      return;
-    }
-
-    dom.fundraisersTableBody.innerHTML = list.map(p => `
-      <tr data-code="${escapeHtml(p.code)}">
-        <td><span class="code-pill">${escapeHtml(p.code)}</span></td>
-        <td><strong>${escapeHtml(p.name)}</strong></td>
-        <td>₪${Number(p.pledged || 0).toLocaleString('he-IL')}</td>
-        <td>
-          <div class="quick-actions">
-            <button type="button" class="btn btn-outline btn-sm" data-action="edit-fr">ערוך פרטים</button>
-            <button type="button" class="btn btn-danger btn-sm" data-action="delete-fr">מחק</button>
-          </div>
-        </td>
-      </tr>
-    `).join('');
-  }
-
-  async function saveFundraiser() {
-    const code = dom.frCode.value.trim();
-    const name = dom.frName.value.trim();
-    const origCode = dom.frOrigCode.value.trim();
     if (!code || !name) {
       showToast('חובה למלא מספר מתרים ושם מלא');
       return;
     }
+    if (isNaN(amount) || amount < 0) {
+      showToast('נא להזין סכום תקין');
+      return;
+    }
 
     try {
-      const res = await apiCall({ action: 'save_fundraiser', origCode, code, name });
-      resetFundraiserForm();
+      const res = await apiCall({
+        action: 'save_fundraiser',
+        origCode: '',
+        code,
+        name,
+        pledged: amount,
+        note,
+        triggerPopup
+      });
+      dom.quickFrName.value = '';
+      dom.quickFrAmount.value = '';
+      dom.quickFrNote.value = '';
       applyData(res.data);
-      showToast('פרטי המתרים נשמרו');
+      dom.quickFrName.focus();
+      showToast(`המתרים ${name} (#${code}) נוסף בהצלחה!`);
     } catch (e) {
       showToast(e.message);
     }
   }
 
-  function editFundraiser(code) {
+  function openEditFundraiserModal(code) {
     const p = findPledgerByCode(code);
     if (!p) return;
-    dom.frOrigCode.value = p.code;
-    dom.frCode.value = p.code;
-    dom.frName.value = p.name;
-    dom.frFormTitle.textContent = 'עריכת מתרים: ' + p.name;
-    dom.frCancelBtn.style.display = 'inline-flex';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    dom.editFrOrigCode.value = p.code;
+    dom.editFrCode.value = p.code;
+    dom.editFrName.value = p.name;
+    dom.editFrModal.classList.add('open');
+    setTimeout(() => dom.editFrName.focus(), 50);
   }
 
-  function resetFundraiserForm() {
-    dom.frOrigCode.value = '';
-    dom.frCode.value = '';
-    dom.frName.value = '';
-    dom.frFormTitle.textContent = 'הוספה / עריכת פרטי מתרים';
-    dom.frCancelBtn.style.display = 'none';
+  function closeEditFundraiserModal() {
+    dom.editFrModal.classList.remove('open');
+  }
+
+  async function saveEditFundraiserModal() {
+    const origCode = dom.editFrOrigCode.value.trim();
+    const code = dom.editFrCode.value.trim();
+    const name = dom.editFrName.value.trim();
+    if (!code || !name) {
+      showToast('חובה למלא מספר מתרים ושם מלא');
+      return;
+    }
+    try {
+      const res = await apiCall({ action: 'save_fundraiser', origCode, code, name });
+      closeEditFundraiserModal();
+      applyData(res.data);
+      showToast('פרטי המתרים עודכנו');
+    } catch (e) {
+      showToast(e.message);
+    }
   }
 
   async function deleteFundraiser(code) {
@@ -1749,6 +1957,57 @@ const AdminApp = (() => {
     }
   }
 
+  async function handleFontUpload(event, target) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    try {
+      showToast('מעלה קובץ פונט לענן R2...');
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'X-Action': 'upload_font_binary',
+          'X-Admin-Password': state.adminPass,
+          'X-File-Name': encodeURIComponent(file.name),
+          'X-Font-Target': target,
+          'Content-Type': file.type || 'font/woff2'
+        },
+        body: file
+      });
+      const text = await res.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (err) {
+        throw new Error('השרת החזיר תגובה לא תקינה בעת העלאת הפונט');
+      }
+      if (!res.ok || json.status !== 'ok') {
+        throw new Error(json.message || 'שגיאה בהעלאת הפונט');
+      }
+      applyData(json.data);
+      showToast('הפונט הועלה והוחל בהצלחה!');
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  async function saveFontsSettings() {
+    try {
+      const res = await apiCall({
+        action: 'update_settings',
+        headingFontFamily: dom.setHeadingFontFamily.value,
+        headingFontUrl: dom.setHeadingFontUrl.value.trim(),
+        donorFontFamily: dom.setDonorFontFamily.value,
+        donorFontUrl: dom.setDonorFontUrl.value.trim()
+      });
+      applyData(res.data);
+      showToast('הפונטים נשמרו והוחלו על המסך הראשי!');
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
   function downloadFullBackup() {
     if (!state.data) return;
     const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -1786,6 +2045,11 @@ const AdminApp = (() => {
       if (btn && btn.dataset.tab) switchTab(btn.dataset.tab);
     });
 
+    dom.settingsSubTabs.addEventListener('click', e => {
+      const btn = e.target.closest('.sub-tab-btn');
+      if (btn && btn.dataset.subtab) switchSettingsSubTab(btn.dataset.subtab);
+    });
+
     dom.fastCodeInput.addEventListener('input', previewFastCode);
     dom.fastCodeInput.addEventListener('keydown', handleFastCodeEnter);
     dom.searchFundraiserInput.addEventListener('input', filterFundraiserSelect);
@@ -1793,6 +2057,11 @@ const AdminApp = (() => {
     dom.pledgeAmount.addEventListener('keydown', e => { if (e.key === 'Enter') submitPledgeUpdate(); });
     dom.pledgeNote.addEventListener('keydown', e => { if (e.key === 'Enter') submitPledgeUpdate(); });
     dom.submitPledgeBtn.addEventListener('click', submitPledgeUpdate);
+
+    dom.quickFrName.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); dom.quickFrAmount.focus(); } });
+    dom.quickFrAmount.addEventListener('keydown', e => { if (e.key === 'Enter') quickAddFundraiser(); });
+    dom.quickFrNote.addEventListener('keydown', e => { if (e.key === 'Enter') quickAddFundraiser(); });
+    dom.quickAddFrBtn.addEventListener('click', quickAddFundraiser);
 
     dom.sendPopupBtn.addEventListener('click', sendManualPopup);
     dom.tableSearchGoals.addEventListener('input', renderGoalsTable);
@@ -1803,11 +2072,14 @@ const AdminApp = (() => {
       if (!btn || !row) return;
       const code = row.dataset.code;
       if (btn.dataset.action === 'select-goal') selectForUpdate(code);
+      if (btn.dataset.action === 'edit-fr') openEditFundraiserModal(code);
       if (btn.dataset.action === 'zero-goal') resetToZero(code);
+      if (btn.dataset.action === 'delete-fr') deleteFundraiser(code);
     });
 
-    dom.saveFrBtn.addEventListener('click', saveFundraiser);
-    dom.frCancelBtn.addEventListener('click', resetFundraiserForm);
+    dom.closeEditFrModalBtn.addEventListener('click', closeEditFundraiserModal);
+    dom.saveEditFrModalBtn.addEventListener('click', saveEditFundraiserModal);
+    dom.editFrName.addEventListener('keydown', e => { if (e.key === 'Enter') saveEditFundraiserModal(); });
 
     document.querySelectorAll('[data-reset-mode]').forEach(btn => {
       btn.addEventListener('click', () => openResetModal(btn.dataset.resetMode));
@@ -1817,16 +2089,6 @@ const AdminApp = (() => {
     dom.triggerCsvBtn.addEventListener('click', () => dom.csvFileInput.click());
     dom.csvFileInput.addEventListener('change', handleCsvUpload);
     dom.exportCsvBtn.addEventListener('click', exportToCsv);
-    dom.tableSearchFr.addEventListener('input', renderFundraisersTable);
-
-    dom.fundraisersTableBody.addEventListener('click', e => {
-      const btn = e.target.closest('button[data-action]');
-      const row = e.target.closest('tr[data-code]');
-      if (!btn || !row) return;
-      const code = row.dataset.code;
-      if (btn.dataset.action === 'edit-fr') editFundraiser(code);
-      if (btn.dataset.action === 'delete-fr') deleteFundraiser(code);
-    });
 
     dom.mediaSourceType.addEventListener('change', () => {
       toggleMediaSourceBoxes();
@@ -1932,6 +2194,14 @@ const AdminApp = (() => {
     dom.clearLogoBtn.addEventListener('click', () => { dom.setLogoUrl.value = ''; updateLogoPreview(); });
     dom.setLogoUrl.addEventListener('input', updateLogoPreview);
     dom.saveSettingsBtn.addEventListener('click', saveSettings);
+
+    dom.triggerHeadingFontBtn.addEventListener('click', () => dom.headingFontFileInput.click());
+    dom.headingFontFileInput.addEventListener('change', e => handleFontUpload(e, 'heading'));
+    dom.clearHeadingFontBtn.addEventListener('click', () => { dom.setHeadingFontUrl.value = ''; });
+    dom.triggerDonorFontBtn.addEventListener('click', () => dom.donorFontFileInput.click());
+    dom.donorFontFileInput.addEventListener('change', e => handleFontUpload(e, 'donor'));
+    dom.clearDonorFontBtn.addEventListener('click', () => { dom.setDonorFontUrl.value = ''; });
+    dom.saveFontsBtn.addEventListener('click', saveFontsSettings);
 
     dom.downloadBackupBtn.addEventListener('click', downloadFullBackup);
     dom.triggerRestoreBtn.addEventListener('click', () => dom.backupRestoreInput.click());

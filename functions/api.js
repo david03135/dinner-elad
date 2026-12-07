@@ -25,6 +25,10 @@ function getDefaultData() {
     logoUrl: '',
     bgUrl: '',
     fontDataUrl: '',
+    headingFontFamily: 'Heebo',
+    headingFontUrl: '',
+    donorFontFamily: 'Heebo',
+    donorFontUrl: '',
     cardOpacity: 82,
     primaryColor: '#0b142e',
     accentColor: '#e2be65',
@@ -224,6 +228,60 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ status: 'ok', logoUrl: fullUrl, size: putResult.size, data });
     }
 
+    if (headerAction === 'upload_font_binary') {
+      if (headerPass !== adminPass) {
+        return errorResponse('סיסמת ניהול שגויה', 401);
+      }
+
+      const bucket = env['dinner-assets'];
+      const publicBase = String(env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+
+      if (!bucket) return errorResponse('חיבור אחסון R2 בשם dinner-assets חסר', 500);
+      if (!publicBase) return errorResponse('משתנה סביבה R2_PUBLIC_URL חסר', 500);
+      if (!request.body) return errorResponse('לא התקבל קובץ פונט להעלאה', 400);
+
+      const rawName = decodeURIComponent(request.headers.get('x-file-name') || 'font.woff2');
+      const fontTarget = request.headers.get('x-font-target') === 'donor' ? 'donor' : 'heading';
+      const extMatch = rawName.toLowerCase().match(/\.([a-z0-9]+)$/);
+      const ext = extMatch ? extMatch[1] : 'woff2';
+      const allowedFontExt = ['woff2', 'woff', 'ttf', 'otf'];
+
+      if (!allowedFontExt.includes(ext)) {
+        return errorResponse('פורמט פונט לא נתמך (מותרים: WOFF2, WOFF, TTF, OTF)', 400);
+      }
+
+      const mimeMap = {
+        woff2: 'font/woff2',
+        woff: 'font/woff',
+        ttf: 'font/ttf',
+        otf: 'font/otf'
+      };
+
+      const contentType = request.headers.get('content-type') || mimeMap[ext] || 'font/woff2';
+      const objectKey = `font_${fontTarget}.${ext}`;
+      const putResult = await bucket.put(objectKey, request.body, {
+        httpMetadata: {
+          contentType,
+          cacheControl: 'public, max-age=31536000'
+        }
+      });
+
+      if (!putResult || !putResult.size) {
+        return errorResponse('קובץ הפונט שנשמר ב-R2 ריק', 500);
+      }
+
+      const data = await loadData(env);
+      const fullUrl = `${publicBase}/${objectKey}?v=${Date.now()}`;
+      if (fontTarget === 'donor') {
+        data.donorFontUrl = fullUrl;
+      } else {
+        data.headingFontUrl = fullUrl;
+      }
+      await saveData(env, data);
+
+      return jsonResponse({ status: 'ok', fontUrl: fullUrl, target: fontTarget, size: putResult.size, data });
+    }
+
     if (headerAction === 'upload_media_binary') {
       if (headerPass !== adminPass) {
         return errorResponse('סיסמת ניהול שגויה', 401);
@@ -314,7 +372,7 @@ export async function onRequestPost({ request, env }) {
       if (req.subtitle !== undefined) data.subtitle = String(req.subtitle).trim();
       if (req.globalGoal !== undefined) data.globalGoal = Math.max(0, Number(req.globalGoal) || 0);
 
-      ['logoUrl', 'bgUrl', 'fontDataUrl'].forEach(field => {
+      ['logoUrl', 'bgUrl', 'fontDataUrl', 'headingFontFamily', 'headingFontUrl', 'donorFontFamily', 'donorFontUrl'].forEach(field => {
         if (req[field] !== undefined) {
           data[field] = String(req[field]).trim();
         }
@@ -373,6 +431,9 @@ export async function onRequestPost({ request, env }) {
       const origCode = String(req.origCode || '').trim();
       const code = String(req.code || '').trim();
       const name = String(req.name || '').trim();
+      const initialAmount = req.pledged !== undefined ? Math.max(0, Number(req.pledged) || 0) : 0;
+      const initialNote = req.note !== undefined ? String(req.note).trim() : '';
+      const triggerPopup = Boolean(req.triggerPopup);
 
       if (!code || !name) {
         return errorResponse('חובה להזין מספר מתרים ושם מלא', 400);
@@ -401,10 +462,15 @@ export async function onRequestPost({ request, env }) {
           id: `fr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
           code,
           name,
-          pledged: 0,
-          note: '',
+          pledged: initialAmount,
+          note: initialNote,
           updatedAt: now
         });
+
+        if (triggerPopup && initialAmount > 0) {
+          const displayNote = initialNote !== '' ? initialNote : 'שותף לבניית הבניין!';
+          data.popup = buildPopup('pledge', name, initialAmount, displayNote, 7);
+        }
       }
 
       await saveData(env, data);
