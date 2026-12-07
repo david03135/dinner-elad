@@ -110,13 +110,13 @@ export async function onRequestGet({ env }) {
 
 export async function onRequestPost({ request, env }) {
   try {
-    const adminPass = String(env.ADMIN_PASSWORD || '');
+    const adminPass = String(env.ADMIN_PASSWORD || '').trim();
     if (!adminPass) {
       return errorResponse('משתנה סביבה ADMIN_PASSWORD לא הוגדר בשרת', 500);
     }
 
     const headerAction = request.headers.get('x-action') || '';
-    const headerPass = request.headers.get('x-admin-password') || '';
+    const headerPass = String(request.headers.get('x-admin-password') || '').trim();
 
     if (headerAction === 'upload_logo_binary') {
       if (headerPass !== adminPass) {
@@ -231,7 +231,7 @@ export async function onRequestPost({ request, env }) {
 
     const req = await request.json();
 
-    if (String(req.password || '') !== adminPass) {
+    if (String(req.password || '').trim() !== adminPass) {
       return errorResponse('סיסמת ניהול שגויה', 401);
     }
 
@@ -287,7 +287,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (action === 'reset_fundraisers') {
-      if (String(req.confirmPassword || '') !== adminPass) {
+      if (String(req.confirmPassword || '').trim() !== adminPass) {
         return errorResponse('סיסמת הניהול לאימות איפוס שגויה', 403);
       }
       const resetMode = String(req.resetMode || 'zero_goals');

@@ -806,27 +806,76 @@ th {
 <script>
 const AdminApp = (() => {
   const API_URL = '/api';
-      'logoPreviewWrap', 'logoPreviewImg', 'logoPreviewStatus',
-      'saveSettingsBtn', 'downloadBackupBtn',
-      'backupRestoreInput', 'triggerRestoreBtn', 'resetModal', 'resetModalTitle',
-      'resetModalDesc', 'resetConfirmPass', 'resetModalErr', 'closeResetModalBtn',
-      'executeResetBtn', 'toast',
-      'mediaSourceType', 'localMediaBox', 'onlineMediaBox', 'localMediaFileInput',
-      'pickLocalMediaBtn', 'localMediaFileStatus', 'onlineMediaFileInput',
-      'uploadOnlineMediaBtn', 'onlineMediaUrlInput', 'mediaAllowPopups',
-      'mediaShowBtn', 'mediaHideBtn', 'mediaStateLabel', 'mediaTimeLabel',
-      'mediaSeekSlider', 'mediaBack10Btn', 'mediaPlayBtn', 'mediaPauseBtn',
-      'mediaFwd10Btn', 'mediaRestartBtn', 'mediaVolPct', 'mediaMuteBtn',
-      'mediaVolumeSlider'
+  const STORAGE_KEY = 'dinner_admin_pass';
+  const IDB_NAME = 'DinnerOfflineMediaDB';
+  const IDB_STORE = 'mediaFiles';
+
+  const state = {
+    adminPass: sessionStorage.getItem(STORAGE_KEY) || '',
+    data: null,
+    pendingResetMode: 'zero_goals',
+    toastTimer: null,
+    isSeekingSlider: false,
+    mediaChannel: ('BroadcastChannel' in window) ? new BroadcastChannel('dinner_media_channel') : null
+  };
+
+  const dom = {};
+
+  function cacheDom() {
+    [
+      'loginBox', 'loginPass', 'loginSubmitBtn', 'loginErr', 'adminApp',
+      'liveSummaryBadge', 'navTabs', 'fastCodeInput', 'fastCodeStatus',
+      'searchFundraiserInput', 'pledgeSelect', 'pledgeMode', 'pledgeAmount',
+      'pledgeNote', 'pledgeTriggerPopup', 'submitPledgeBtn', 'popTitle',
+      'popAmount', 'popDuration', 'popNote', 'sendPopupBtn', 'tableSearchGoals',
+      'goalsTableBody', 'frFormTitle', 'frOrigCode', 'frCode', 'frName',
+      'saveFrBtn', 'frCancelBtn', 'csvHelpText', 'csvIncludeGoals',
+      'csvFileInput', 'triggerCsvBtn', 'exportCsvBtn', 'tableSearchFr',
+      'fundraisersTableBody', 'setTitle', 'setSubtitle', 'setGlobalGoal',
+      'setPrimaryColor', 'resetPrimaryBtn', 'setAccentColor', 'resetAccentBtn',
+      'logoFileInput', 'triggerLogoBtn', 'clearLogoBtn', 'setLogoUrl',
+      'openLogoUrlBtn', 'logoPreviewWrap', 'logoPreviewImg', 'logoPreviewStatus',
+      'saveSettingsBtn', 'downloadBackupBtn', 'backupRestoreInput',
+      'triggerRestoreBtn', 'resetModal', 'resetModalTitle', 'resetModalDesc',
+      'resetConfirmPass', 'resetModalErr', 'closeResetModalBtn',
+      'executeResetBtn', 'toast', 'mediaSourceType', 'localMediaBox',
+      'onlineMediaBox', 'localMediaFileInput', 'pickLocalMediaBtn',
+      'localMediaFileStatus', 'onlineMediaFileInput', 'uploadOnlineMediaBtn',
+      'onlineMediaUrlInput', 'mediaAllowPopups', 'mediaShowBtn', 'mediaHideBtn',
+      'mediaStateLabel', 'mediaTimeLabel', 'mediaSeekSlider', 'mediaBack10Btn',
+      'mediaPlayBtn', 'mediaPauseBtn', 'mediaFwd10Btn', 'mediaRestartBtn',
+      'mediaVolPct', 'mediaMuteBtn', 'mediaVolumeSlider'
     ].forEach(id => {
       dom[id] = document.getElementById(id);
     });
   }
 
-  const IDB_NAME = 'DinnerOfflineMediaDB';
-  const IDB_STORE = 'mediaFiles';
-  const mediaChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('dinner_media_channel') : null;
-  let isSeekingSlider = false;
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  function sortByCode(list) {
+    return [...list].sort((a, b) =>
+      String(a.code).localeCompare(String(b.code), undefined, { numeric: true })
+    );
+  }
+
+  function findPledgerByCode(code) {
+    return (state.data?.pledgers || []).find(p => String(p.code) === String(code));
+  }
+
+  function showToast(msg) {
+    dom.toast.textContent = msg;
+    dom.toast.classList.add('show');
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => dom.toast.classList.remove('show'), 2800);
+  }
+
+  function showMessage(msg) {
+    showToast(msg);
+  }
 
   function openMediaDb() {
     return new Promise((resolve, reject) => {
@@ -865,6 +914,46 @@ const AdminApp = (() => {
     dom.onlineMediaBox.style.display = isOnline ? 'block' : 'none';
   }
 
+  async function apiCall(payload) {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, password: state.adminPass })
+    });
+    const text = await res.text();
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch (e) {
+      throw new Error('השרת החזיר תגובה לא תקינה (נסה לרענן את הדף)');
+    }
+    if (!res.ok || json.status !== 'ok') {
+      throw new Error(json.message || 'שגיאת שרת');
+    }
+    return json;
+  }
+
+  async function doLogin() {
+    const enteredPass = dom.loginPass.value.trim();
+    if (!enteredPass) {
+      dom.loginErr.textContent = 'נא להזין סיסמת ניהול';
+      return;
+    }
+    state.adminPass = enteredPass;
+    dom.loginErr.textContent = 'מתחבר...';
+    try {
+      const res = await apiCall({ action: 'auth' });
+      sessionStorage.setItem(STORAGE_KEY, state.adminPass);
+      dom.loginErr.textContent = '';
+      dom.loginBox.style.display = 'none';
+      dom.adminApp.style.display = 'flex';
+      applyData(res.data);
+    } catch (e) {
+      sessionStorage.removeItem(STORAGE_KEY);
+      dom.loginErr.textContent = e.message;
+    }
+  }
+
   async function sendMediaControl(patch) {
     const current = state.data?.media || {};
     const nextMedia = {
@@ -880,8 +969,8 @@ const AdminApp = (() => {
       ...patch
     };
 
-    if (mediaChannel) {
-      mediaChannel.postMessage({
+    if (state.mediaChannel) {
+      state.mediaChannel.postMessage({
         type: 'media_control',
         media: { ...nextMedia, commandId: Date.now() }
       });
@@ -891,7 +980,7 @@ const AdminApp = (() => {
       const res = await apiCall({ action: 'control_media', media: nextMedia });
       applyData(res.data);
     } catch (e) {
-      showToast(e.message);
+      showMessage(e.message);
     }
   }
 
@@ -961,7 +1050,7 @@ const AdminApp = (() => {
     if (!code) return;
     const match = findPledgerByCode(code);
     if (!match) {
-      showToast(`לא נמצא מתרים עם מספר ${code}`);
+      showMessage(`לא נמצא מתרים עם מספר ${code}`);
       return;
     }
     dom.searchFundraiserInput.value = '';
@@ -1045,7 +1134,6 @@ const AdminApp = (() => {
   async function resetToZero(code) {
     const p = findPledgerByCode(code);
     if (!p) return;
-    if (!confirm(`לאפס את היעד של ${p.name} ל-0? (יוסר מהמסך הראשי)`)) return;
     try {
       const res = await apiCall({
         action: 'update_pledge',
@@ -1057,17 +1145,17 @@ const AdminApp = (() => {
         triggerPopup: false
       });
       applyData(res.data);
-      showToast('היעד אופס ל-0');
+      showMessage(`היעד של ${p.name} אופס ל-0`);
     } catch (e) {
-      alert(e.message);
+      showMessage(e.message);
     }
   }
 
   async function submitPledgeUpdate() {
     const code = dom.pledgeSelect.value;
-    if (!code) return alert('נא לבחור מתרים מהרשימה או להזין מספר מתרים וללחוץ Enter');
+    if (!code) return showMessage('נא לבחור מתרים מהרשימה או להזין מספר מתרים וללחוץ Enter');
     const amount = Number(dom.pledgeAmount.value);
-    if (isNaN(amount) || amount < 0) return alert('נא להזין סכום תקין');
+    if (isNaN(amount) || amount < 0) return showMessage('נא להזין סכום תקין');
 
     try {
       const res = await apiCall({
@@ -1083,15 +1171,15 @@ const AdminApp = (() => {
       dom.fastCodeInput.value = '';
       previewFastCode();
       dom.fastCodeInput.focus();
-      showToast('היעד האישי עודכן בהצלחה!');
+      showMessage('היעד האישי עודכן בהצלחה!');
     } catch (e) {
-      alert(e.message);
+      showMessage(e.message);
     }
   }
 
   async function sendManualPopup() {
     const title = dom.popTitle.value.trim();
-    if (!title) return alert('נא להזין כותרת לפופ-אפ');
+    if (!title) return showMessage('נא להזין כותרת לפופ-אפ');
     try {
       const res = await apiCall({
         action: 'trigger_popup',
@@ -1101,9 +1189,9 @@ const AdminApp = (() => {
         duration: Number(dom.popDuration.value) || 8
       });
       applyData(res.data);
-      showToast('הפופ-אפ שוגר למסך הראשי!');
+      showMessage('הפופ-אפ שוגר למסך הראשי!');
     } catch (e) {
-      alert(e.message);
+      showMessage(e.message);
     }
   }
 
@@ -1136,15 +1224,15 @@ const AdminApp = (() => {
     const code = dom.frCode.value.trim();
     const name = dom.frName.value.trim();
     const origCode = dom.frOrigCode.value.trim();
-    if (!code || !name) return alert('חובה למלא מספר מתרים ושם מלא');
+    if (!code || !name) return showMessage('חובה למלא מספר מתרים ושם מלא');
 
     try {
       const res = await apiCall({ action: 'save_fundraiser', origCode, code, name });
       resetFundraiserForm();
       applyData(res.data);
-      showToast('פרטי המתרים נשמרו');
+      showMessage('פרטי המתרים נשמרו');
     } catch (e) {
-      alert(e.message);
+      showMessage(e.message);
     }
   }
 
@@ -1170,13 +1258,12 @@ const AdminApp = (() => {
   async function deleteFundraiser(code) {
     const p = findPledgerByCode(code);
     if (!p) return;
-    if (!confirm(`למחוק לצמיתות את המתרים ${p.name} (מספר ${code})?`)) return;
     try {
       const res = await apiCall({ action: 'delete_pledger', code });
       applyData(res.data);
-      showToast('המתרים נמחק');
+      showMessage(`המתרים ${p.name} נמחק`);
     } catch (e) {
-      alert(e.message);
+      showMessage(e.message);
     }
   }
 
@@ -1215,7 +1302,7 @@ const AdminApp = (() => {
       });
       closeResetModal();
       applyData(res.data);
-      showToast(state.pendingResetMode === 'delete_all' ? 'כל המתרימים נמחקו בהצלחה' : 'כל היעדים אופסו ל-₪0');
+      showMessage(state.pendingResetMode === 'delete_all' ? 'כל המתרימים נמחקו בהצלחה' : 'כל היעדים אופסו ל-₪0');
     } catch (e) {
       dom.resetModalErr.textContent = e.message;
     }
@@ -1310,14 +1397,14 @@ const AdminApp = (() => {
       });
 
       if (rows.length === 0) {
-        return alert('לא זוהו שורות תקינות בקובץ. ודא שיש עמודת מספר מתרים ועמודת שם.');
+        return showMessage('לא זוהו שורות תקינות בקובץ. ודא שיש עמודת מספר מתרים ועמודת שם.');
       }
 
       const res = await apiCall({ action: 'import_fundraisers', rows, includeGoals });
       applyData(res.data);
-      showToast(res.summary || 'הייבוא הושלם בהצלחה!');
+      showMessage(res.summary || 'הייבוא הושלם בהצלחה!');
     } catch (e) {
-      alert(e.message);
+      showMessage(e.message);
     }
   }
 
@@ -1396,7 +1483,7 @@ const AdminApp = (() => {
     if (!file) return;
 
     try {
-      showToast('מעבד ומעלה לוגו באיכות גבוהה לענן...');
+      showMessage('מעבד ומעלה לוגו באיכות גבוהה לענן...');
       const prepared = await optimizeHighResLogo(file);
       const sizeMb = (prepared.blob.size / (1024 * 1024)).toFixed(2);
 
@@ -1426,9 +1513,9 @@ const AdminApp = (() => {
         dom.setLogoUrl.value = json.logoUrl;
         updateLogoPreview();
       }
-      showToast(`הלוגו נשמר בענן באיכות מרבית (${sizeMb}MB)!`);
+      showMessage(`הלוגו נשמר בענן באיכות מרבית (${sizeMb}MB)!`);
     } catch (e) {
-      alert(e.message);
+      showMessage(e.message);
     }
   }
 
@@ -1466,9 +1553,9 @@ const AdminApp = (() => {
         logoUrl: dom.setLogoUrl.value.trim()
       });
       applyData(res.data);
-      showToast('ההגדרות והמיתוג נשמרו בשרת!');
+      showMessage('ההגדרות והמיתוג נשמרו בשרת!');
     } catch (e) {
-      alert(e.message);
+      showMessage(e.message);
     }
   }
 
@@ -1481,7 +1568,7 @@ const AdminApp = (() => {
     a.download = `dinner_backup_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('קובץ הגיבוי הורד למחשב');
+    showMessage('קובץ הגיבוי הורד למחשב');
   }
 
   async function handleBackupRestore(event) {
@@ -1489,18 +1576,14 @@ const AdminApp = (() => {
     event.target.value = '';
     if (!file) return;
 
-    if (!confirm('האם אתה בטוח שברצונך לשחזר נתונים מקובץ זה? הפעולה תדרוס את הנתונים הקיימים בשרת.')) {
-      return;
-    }
-
     try {
       const text = await readFileAsText(file, 'UTF-8');
       const parsed = JSON.parse(text);
       const res = await apiCall({ action: 'restore_backup', backupData: parsed });
       applyData(res.data);
-      showToast('הנתונים שוחזרו בהצלחה מהגיבוי!');
+      showMessage('הנתונים שוחזרו בהצלחה מהגיבוי!');
     } catch (err) {
-      alert('שגיאה בשחזור הקובץ: ' + err.message);
+      showMessage('שגיאה בשחזור הקובץ: ' + err.message);
     }
   }
 
@@ -1582,14 +1665,14 @@ const AdminApp = (() => {
       e.target.value = '';
       if (!file) return;
       try {
-        showToast('שומר קובץ מצגת בזיכרון המקומי...');
+        showMessage('שומר קובץ מצגת בזיכרון המקומי...');
         await saveLocalMediaBlob(file);
         const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
         dom.localMediaFileStatus.textContent = `נטען בהצלחה: ${file.name} (${sizeMb}MB) — מוכן להקרנה מיידית`;
-        if (mediaChannel) mediaChannel.postMessage({ type: 'local_file_updated' });
-        showToast('הקובץ נשמר מקומית ומוכן לשידור!');
+        if (state.mediaChannel) state.mediaChannel.postMessage({ type: 'local_file_updated' });
+        showMessage('הקובץ נשמר מקומית ומוכן לשידור!');
       } catch (err) {
-        alert('שגיאה בשמירת הקובץ המקומי: ' + err.message);
+        showMessage('שגיאה בשמירת הקובץ המקומי: ' + err.message);
       }
     });
 
@@ -1599,7 +1682,7 @@ const AdminApp = (() => {
       e.target.value = '';
       if (!file) return;
       try {
-        showToast('מעלה קובץ וידאו לענן R2...');
+        showMessage('מעלה קובץ וידאו לענן R2...');
         const res = await fetch(API_URL, {
           method: 'POST',
           headers: {
@@ -1615,9 +1698,9 @@ const AdminApp = (() => {
           throw new Error(json.message || 'שגיאה בהעלאת הווידאו');
         }
         applyData(json.data);
-        showToast('הווידאו הועלה לענן R2 בהצלחה!');
+        showMessage('הווידאו הועלה לענן R2 בהצלחה!');
       } catch (err) {
-        alert(err.message);
+        showMessage(err.message);
       }
     });
 
@@ -1631,12 +1714,12 @@ const AdminApp = (() => {
 
     dom.mediaShowBtn.addEventListener('click', () => {
       sendMediaControl({ active: true, playing: true });
-      showToast('המצגת עלתה למסך הראשי!');
+      showMessage('המצגת עלתה למסך הראשי!');
     });
 
     dom.mediaHideBtn.addEventListener('click', () => {
       sendMediaControl({ active: false, playing: false });
-      showToast('המסך חזר ללוח התורמים');
+      showMessage('המסך חזר ללוח התורמים');
     });
 
     dom.mediaPlayBtn.addEventListener('click', () => sendMediaControl({ active: true, playing: true }));
@@ -1656,27 +1739,36 @@ const AdminApp = (() => {
     dom.mediaMuteBtn.addEventListener('click', () => {
       const nextMuted = !(state.data?.media?.muted);
       sendMediaControl({ muted: nextMuted });
-      showToast(nextMuted ? 'השמע הושתק' : 'השמע הופעל');
+      showMessage(nextMuted ? 'השמע הושתק' : 'השמע הופעל');
     });
 
-    dom.mediaSeekSlider.addEventListener('mousedown', () => { isSeekingSlider = true; });
-    dom.mediaSeekSlider.addEventListener('touchstart', () => { isSeekingSlider = true; });
+    dom.mediaSeekSlider.addEventListener('mousedown', () => { state.isSeekingSlider = true; });
+    dom.mediaSeekSlider.addEventListener('touchstart', () => { state.isSeekingSlider = true; });
     dom.mediaSeekSlider.addEventListener('change', () => {
-      isSeekingSlider = false;
+      state.isSeekingSlider = false;
       sendMediaControl({ seekTo: Number(dom.mediaSeekSlider.value) });
     });
 
-    if (mediaChannel) {
-      mediaChannel.onmessage = ev => {
+    if (state.mediaChannel) {
+      state.mediaChannel.onmessage = ev => {
         const msg = ev.data || {};
         if (msg.type === 'video_telemetry') {
           dom.mediaTimeLabel.textContent = `${formatSec(msg.currentTime)} / ${formatSec(msg.duration)}`;
-          if (!isSeekingSlider && msg.duration > 0) {
+          if (!state.isSeekingSlider && msg.duration > 0) {
             dom.mediaSeekSlider.max = String(msg.duration);
             dom.mediaSeekSlider.value = String(msg.currentTime);
           }
         }
       };
+    }
+  }
+
+  function init() {
+    cacheDom();
+    bindEvents();
+    if (state.adminPass) {
+      dom.loginPass.value = state.adminPass;
+      doLogin();
     }
   }
 

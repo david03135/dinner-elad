@@ -112,7 +112,6 @@ body {
   color: var(--text-muted);
 }
 
-/* Full fluid stage supporting any wall width & aspect ratio */
 .stage-shell {
   position: relative;
   z-index: 1;
@@ -125,7 +124,6 @@ body {
   overflow: hidden;
 }
 
-/* Top Hero Zone: Right Stat | Center Total & Progress | Left Stat */
 .top-hero-zone {
   display: grid;
   grid-template-columns: minmax(150px, 0.65fr) minmax(340px, 1.7fr) minmax(150px, 0.65fr);
@@ -314,7 +312,6 @@ body {
   width: 100%;
 }
 
-/* Main Wall Arena */
 .wall-arena {
   flex: 1;
   min-height: 0;
@@ -451,7 +448,6 @@ body {
   text-overflow: ellipsis;
 }
 
-/* Center Sanctuary: Highest Pledger | Raised Logo | Latest Pledger */
 .center-sanctuary {
   display: flex;
   flex-direction: column;
@@ -572,7 +568,6 @@ body {
   text-overflow: ellipsis;
 }
 
-/* Raised Logo Stage */
 .center-logo-stage {
   flex: 1;
   min-height: 150px;
@@ -638,7 +633,6 @@ body {
   font-weight: 700;
 }
 
-/* Latest Pledger Card (Clean, no header label) */
 .latest-pledger-card {
   padding: 1.15vh 1vw;
   min-height: clamp(74px, 10.2vh, 115px);
@@ -648,12 +642,11 @@ body {
   justify-content: center;
 }
 
-/* Central Floating Popup with Fly-to-Target Transition */
 .popup-overlay {
   position: fixed;
   inset: 0;
   background: rgba(3, 6, 16, 0.25);
-  z-index: 100;
+  z-index: 125;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -686,7 +679,7 @@ body {
   transition:
     transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275),
     opacity 0.35s ease;
-  z-index: 102;
+  z-index: 126;
   will-change: transform, opacity;
 }
 
@@ -756,11 +749,6 @@ body {
   z-index: 130;
 }
 
-.popup-overlay {
-  z-index: 125;
-}
-
-/* Fullscreen Golden-Framed Presentation Overlay */
 .presentation-overlay {
   position: fixed;
   inset: 0;
@@ -1219,38 +1207,6 @@ const DisplayApp = (() => {
     document.documentElement.style.setProperty('--wing-cols', String(cols));
     resizeConfettiCanvas();
     fitVideoFrameToAspect();
-  }
-  };
-
-  const dom = {};
-
-  function cacheDom() {
-    [
-      'customBgLayer', 'scrollToggleBtn', 'soundToggleBtn', 'soundIconOn', 'soundIconOff',
-      'fullscreenBtn', 'totalPledgedDisplay', 'mainProgressBar', 'percentDisplay',
-      'globalGoalDisplay', 'rightWingViewport', 'rightWingTrack', 'leftWingViewport',
-      'leftWingTrack', 'rank1Name', 'rank1Amount', 'rank1Note', 'centerCampaignLogo',
-      'centerFallbackEmblem', 'eventTitle', 'eventSubtitle', 'pledgersCount',
-      'remainingGoalDisplay', 'latestPledgerCard', 'latestName', 'latestAmount', 'latestNote',
-      'confettiCanvas', 'popupOverlay', 'popupBrickCard', 'popupLogo',
-      'popupBadge', 'popupTitle', 'popupAmount', 'popupNote', 'customFontStyle'
-    ].forEach(id => {
-      dom[id] = document.getElementById(id);
-    });
-  }
-
-  function updateResponsiveLayout() {
-    const w = window.innerWidth;
-    const h = Math.max(1, window.innerHeight);
-    const ratio = w / h;
-    let cols = 2;
-    if (ratio >= 2.15 && w >= 1200) {
-      cols = 3;
-    } else if (ratio < 1.15 || w < 980) {
-      cols = 1;
-    }
-    document.documentElement.style.setProperty('--wing-cols', String(cols));
-    resizeConfettiCanvas();
   }
 
   function hexToRgb(hex) {
