@@ -1209,6 +1209,7 @@ th {
               <th>מבצע הפעולה</th>
               <th>קטגוריה</th>
               <th>פירוט הפעולה</th>
+              <th>ביטול</th>
             </tr>
           </thead>
           <tbody id="logsTableBody"></tbody>
@@ -1749,21 +1750,31 @@ const AdminApp = (() => {
     });
 
     if (logs.length === 0) {
-      dom.logsTableBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--muted);">אין רשומות התואמות לסינון</td></tr>';
+      dom.logsTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--muted);">אין רשומות התואמות לסינון</td></tr>';
       return;
     }
 
-    dom.logsTableBody.innerHTML = logs.slice(0, 200).map(l => `
-      <tr>
-        <td style="white-space:nowrap; color:var(--muted); font-size:0.86rem;">${Utils.formatTimeHM(l.timestamp)}</td>
-        <td>
-          <strong>${Utils.escapeHtml(l.actor)}</strong>
-          <span style="font-size:0.78rem; color:var(--muted);">(${l.role === 'admin' ? 'מנהל' : 'מקליד'})</span>
-        </td>
-        <td><span class="log-cat-badge">${Utils.escapeHtml(LOG_CATEGORY_LABELS[l.category] || l.category)}</span></td>
-        <td>${Utils.escapeHtml(l.summary)}</td>
-      </tr>
-    `).join('');
+    dom.logsTableBody.innerHTML = logs.slice(0, 200).map(l => {
+      let actionCell = '<span style="color:var(--muted); font-size:0.82rem;">—</span>';
+      if (l.revertedAt) {
+        actionCell = `<span class="status-zero" style="font-size:0.82rem;">בוטל (${Utils.formatTimeHM(l.revertedAt)})</span>`;
+      } else if (l.revertData) {
+        actionCell = `<button type="button" class="btn btn-outline btn-sm" data-revert-log-id="${Utils.escapeHtml(l.id)}">בטל פעולה</button>`;
+      }
+
+      return `
+        <tr>
+          <td style="white-space:nowrap; color:var(--muted); font-size:0.86rem;">${Utils.formatTimeHM(l.timestamp)}</td>
+          <td>
+            <strong>${Utils.escapeHtml(l.actor)}</strong>
+            <span style="font-size:0.78rem; color:var(--muted);">(${l.role === 'admin' ? 'מנהל' : 'מקליד'})</span>
+          </td>
+          <td><span class="log-cat-badge">${Utils.escapeHtml(LOG_CATEGORY_LABELS[l.category] || l.category)}</span></td>
+          <td>${Utils.escapeHtml(l.summary)}</td>
+          <td style="white-space:nowrap;">${actionCell}</td>
+        </tr>
+      `;
+    }).join('');
   }
 
   function updateLogoPreview() {
@@ -2531,6 +2542,22 @@ const AdminApp = (() => {
       renderLogsTable();
     });
     dom.logSearchInput.addEventListener('input', renderLogsTable);
+    dom.logsTableBody.addEventListener('click', async e => {
+      const btn = e.target.closest('button[data-revert-log-id]');
+      if (!btn) return;
+      const logId = btn.dataset.revertLogId;
+      askConfirm('ביטול פעולה מהלוג', 'האם לבטל פעולה זו ולהחזיר את המצב לקדמותו?', async () => {
+        btn.disabled = true;
+        try {
+          const res = await ApiClient.call({ action: 'revert_log_entry', logId });
+          applyData(res.data);
+          showToast(res.revertDescription || 'הפעולה בוטלה בהצלחה');
+        } catch (err) {
+          btn.disabled = false;
+          showToast(err.message);
+        }
+      });
+    });
     dom.clearLogsBtn.addEventListener('click', () => {
       askConfirm('ניקוי יומן פעולות', 'האם לנקות את כל רשומות יומן הפעולות?', async () => {
         try {

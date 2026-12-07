@@ -262,7 +262,7 @@ function pushPopup(data, popupObj) {
   }
 }
 
-function addLog(data, authUser, category, action, summary) {
+function addLog(data, authUser, category, action, summary, revertData = null) {
   if (!Array.isArray(data.logs)) data.logs = [];
   data.logs.unshift({
     id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -272,7 +272,9 @@ function addLog(data, authUser, category, action, summary) {
     role: authUser ? authUser.role : 'admin',
     category: String(category || 'system'),
     action: String(action || ''),
-    summary: String(summary || '')
+    summary: String(summary || ''),
+    revertData: revertData || null,
+    revertedAt: 0
   });
   if (data.logs.length > LIMITS.MAX_LOGS) {
     data.logs = data.logs.slice(0, LIMITS.MAX_LOGS);
@@ -437,6 +439,23 @@ const ACTION_HANDLERS = {
   },
 
   async update_settings({ req, env, data, authUser }) {
+    const prevSnapshot = {
+      title: data.title,
+      subtitle: data.subtitle,
+      globalGoal: data.globalGoal,
+      highAmountThreshold: data.highAmountThreshold,
+      logoUrl: data.logoUrl,
+      bgUrl: data.bgUrl,
+      fontDataUrl: data.fontDataUrl,
+      headingFontFamily: data.headingFontFamily,
+      headingFontUrl: data.headingFontUrl,
+      donorFontFamily: data.donorFontFamily,
+      donorFontUrl: data.donorFontUrl,
+      cardOpacity: data.cardOpacity,
+      primaryColor: data.primaryColor,
+      accentColor: data.accentColor
+    };
+
     if (req.title !== undefined) data.title = String(req.title).trim();
     if (req.subtitle !== undefined) data.subtitle = String(req.subtitle).trim();
     if (req.globalGoal !== undefined) data.globalGoal = Math.max(0, Number(req.globalGoal) || 0);
@@ -462,7 +481,14 @@ const ACTION_HANDLERS = {
       data.accentColor = req.accentColor;
     }
 
-    addLog(data, authUser, 'settings', 'update_settings', `עודכנו הגדרות קמפיין / מיתוג (יעד: ₪${Number(data.globalGoal).toLocaleString('he-IL')})`);
+    addLog(
+      data,
+      authUser,
+      'settings',
+      'update_settings',
+      `עודכנו הגדרות קמפיין / מיתוג (יעד: ₪${Number(data.globalGoal).toLocaleString('he-IL')})`,
+      { type: 'settings_snapshot', snapshot: prevSnapshot }
+    );
     await saveData(env, data);
     return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
   },
@@ -482,34 +508,58 @@ const ACTION_HANDLERS = {
         return errorResponse('שם משתמש זה כבר קיים במערכת', 400);
       }
 
+      const newId = `op_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       data.operators.push({
-        id: `op_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: newId,
         username,
         password,
         displayName,
         active: true,
         createdAt: Date.now()
       });
-      addLog(data, authUser, 'system', 'add_operator', `נוצר חשבון מקליד חדש: ${displayName} (${username})`);
+      addLog(
+        data,
+        authUser,
+        'system',
+        'add_operator',
+        `נוצר חשבון מקליד חדש: ${displayName} (${username})`,
+        { type: 'delete_operator', opId: newId, displayName, username }
+      );
     } else if (opAction === 'toggle') {
       const opId = String(req.opId || '');
       let targetName = '';
+      let prevActive = true;
       let nextActive = false;
       data.operators = data.operators.map(o => {
         if (o.id !== opId) return o;
         targetName = o.displayName || o.username;
-        nextActive = !o.active;
+        prevActive = o.active !== false;
+        nextActive = !prevActive;
         return { ...o, active: nextActive };
       });
       if (targetName) {
-        addLog(data, authUser, 'system', 'toggle_operator', `חשבון המקליד ${targetName} ${nextActive ? 'הופעל' : 'הושבת'}`);
+        addLog(
+          data,
+          authUser,
+          'system',
+          'toggle_operator',
+          `חשבון המקליד ${targetName} ${nextActive ? 'הופעל' : 'הושבת'}`,
+          { type: 'set_operator_active', opId, targetName, active: prevActive }
+        );
       }
     } else if (opAction === 'delete') {
       const opId = String(req.opId || '');
       const found = data.operators.find(o => o.id === opId);
       data.operators = data.operators.filter(o => o.id !== opId);
       if (found) {
-        addLog(data, authUser, 'system', 'delete_operator', `נמחק חשבון המקליד: ${found.displayName || found.username}`);
+        addLog(
+          data,
+          authUser,
+          'system',
+          'delete_operator',
+          `נמחק חשבון המקליד: ${found.displayName || found.username}`,
+          { type: 'restore_operator', operator: { ...found } }
+        );
       }
     }
 
@@ -518,6 +568,7 @@ const ACTION_HANDLERS = {
   },
 
   async control_timer({ req, env, data, authUser }) {
+    const prevTimer = { ...(data.timer || {}) };
     const active = Boolean(req.active);
     const label = String(req.label || 'שעת ההכפלה').trim();
     const durationSec = clamp(req.durationSec, 10, 86400, 900);
@@ -532,13 +583,15 @@ const ACTION_HANDLERS = {
       authUser,
       'settings',
       'control_timer',
-      active ? `הופעל טיימר "${label}" ל-${Math.round(durationSec / 60)} דקות` : 'טיימר הבונוס הופסק'
+      active ? `הופעל טיימר "${label}" ל-${Math.round(durationSec / 60)} דקות` : 'טיימר הבונוס הופסק',
+      { type: 'timer_snapshot', timer: prevTimer }
     );
     await saveData(env, data);
     return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
   },
 
   async control_standby({ req, env, data, authUser }) {
+    const prevStandby = { ...(data.standby || {}) };
     const active = Boolean(req.active);
     const title = String(req.title || data.standby?.title || 'ברוכים הבאים').trim();
     const subtitle = String(req.subtitle || data.standby?.subtitle || '').trim();
@@ -548,7 +601,8 @@ const ACTION_HANDLERS = {
       authUser,
       'settings',
       'control_standby',
-      active ? `הופעל מצב המתנה / פתיחה ("${title}")` : 'מצב המתנה כובה — חזרה ללוח התורמים'
+      active ? `הופעל מצב המתנה / פתיחה ("${title}")` : 'מצב המתנה כובה — חזרה ללוח התורמים',
+      { type: 'standby_snapshot', standby: prevStandby }
     );
     await saveData(env, data);
     return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
@@ -611,7 +665,16 @@ const ACTION_HANDLERS = {
       data.pledgers = data.pledgers.map(p => {
         if (String(p.code) !== origCode) return p;
         found = true;
-        addLog(data, authUser, 'fundraiser', 'edit_fundraiser', `עודכנו פרטי מתרים #${origCode} -> #${code} (${name})`);
+        const prevCode = String(p.code);
+        const prevName = String(p.name);
+        addLog(
+          data,
+          authUser,
+          'fundraiser',
+          'edit_fundraiser',
+          `עודכנו פרטי מתרים #${origCode} -> #${code} (${name})`,
+          { type: 'revert_edit_fundraiser', currentCode: code, prevCode, prevName }
+        );
         return { ...p, code, name, updatedAt: now };
       });
     }
@@ -641,7 +704,8 @@ const ACTION_HANDLERS = {
         authUser,
         initialAmount > 0 ? 'pledge' : 'fundraiser',
         'add_fundraiser',
-        `נוסף מתרים חדש #${code} ${name}${initialAmount > 0 ? ` עם התחייבות ₪${initialAmount.toLocaleString('he-IL')}` : ''}`
+        `נוסף מתרים חדש #${code} ${name}${initialAmount > 0 ? ` עם התחייבות ₪${initialAmount.toLocaleString('he-IL')}` : ''}`,
+        { type: 'remove_added_fundraiser', code, name }
       );
 
       if (triggerPopup && initialAmount > 0) {
@@ -741,7 +805,14 @@ const ACTION_HANDLERS = {
       const modeText = mode === 'add'
         ? `הוסיף ₪${amount.toLocaleString('he-IL')} (סה״כ ₪${newVal.toLocaleString('he-IL')})`
         : `עדכן מ-₪${prev.toLocaleString('he-IL')} ל-₪${newVal.toLocaleString('he-IL')}`;
-      addLog(data, authUser, 'pledge', 'update_pledge', `#${p.code} ${p.name}: ${modeText}${note ? ` • "${note}"` : ''}`);
+      addLog(
+        data,
+        authUser,
+        'pledge',
+        'update_pledge',
+        `#${p.code} ${p.name}: ${modeText}${note ? ` • "${note}"` : ''}`,
+        { type: 'pledge_snapshot', code: String(p.code), name: p.name, prevPledged: prev, prevNote }
+      );
 
       if (triggerPopup && newVal > 0) {
         const displayNote = note !== ''
@@ -795,12 +866,85 @@ const ACTION_HANDLERS = {
     });
   },
 
+  async revert_log_entry({ req, env, data, authUser }) {
+    const logId = String(req.logId || '');
+    if (!logId) return errorResponse('מזהה רשומת לוג חסר', 400);
+
+    const logs = Array.isArray(data.logs) ? data.logs : [];
+    const entry = logs.find(l => l.id === logId);
+    if (!entry || !entry.revertData) {
+      return errorResponse('פעולה זו אינה ניתנת לביטול ישיר', 400);
+    }
+    if (entry.revertedAt) {
+      return errorResponse('פעולה זו כבר בוטלה בעבר', 400);
+    }
+
+    const rev = entry.revertData;
+    const nowSec = Math.floor(Date.now() / 1000);
+    let revertDescription = `בוטלה הפעולה: ${entry.summary}`;
+
+    if (rev.type === 'pledge_snapshot') {
+      data.pledgers = data.pledgers.map(p => {
+        if (String(p.code) !== String(rev.code)) return p;
+        return { ...p, pledged: Number(rev.prevPledged) || 0, note: rev.prevNote || '', updatedAt: nowSec };
+      });
+      revertDescription = `בוטל עדכון עבור #${rev.code} ${rev.name} (שוחזר ל-₪${Number(rev.prevPledged || 0).toLocaleString('he-IL')})`;
+    } else if (rev.type === 'remove_added_fundraiser') {
+      data.pledgers = data.pledgers.filter(p => String(p.code) !== String(rev.code));
+      revertDescription = `בוטלה הוספת המתרים #${rev.code} ${rev.name}`;
+    } else if (rev.type === 'revert_edit_fundraiser') {
+      data.pledgers = data.pledgers.map(p => {
+        if (String(p.code) !== String(rev.currentCode)) return p;
+        return { ...p, code: rev.prevCode, name: rev.prevName, updatedAt: nowSec };
+      });
+      revertDescription = `בוטלה עריכת מתרים ושוחזר ל-#${rev.prevCode} ${rev.prevName}`;
+    } else if (rev.type === 'delete_pledger_snapshot' && rev.pledger) {
+      data.pledgers.push({ ...rev.pledger, updatedAt: nowSec });
+      revertDescription = `שוחזר מתרים שנמחק: #${rev.pledger.code} ${rev.pledger.name}`;
+    } else if (rev.type === 'settings_snapshot' && rev.snapshot) {
+      Object.assign(data, rev.snapshot);
+      revertDescription = 'בוטל שינוי ההגדרות / מיתוג ושוחזר המצב הקודם';
+    } else if (rev.type === 'timer_snapshot' && rev.timer) {
+      data.timer = { ...rev.timer };
+      revertDescription = 'בוטל שינוי טיימר הבונוס ושוחזר המצב הקודם';
+    } else if (rev.type === 'standby_snapshot' && rev.standby) {
+      data.standby = { ...rev.standby };
+      revertDescription = 'בוטל שינוי מצב ההמתנה ושוחזר המצב הקודם';
+    } else if (rev.type === 'media_snapshot' && rev.media) {
+      data.media = { ...rev.media, updatedAt: Date.now(), commandId: Date.now() };
+      revertDescription = 'בוטל שינוי המצגת/וידאו ושוחזר המצב הקודם';
+    } else if (rev.type === 'delete_operator') {
+      data.operators = (data.operators || []).filter(o => o.id !== rev.opId);
+      revertDescription = `בוטלה הנפקת מקליד: ${rev.displayName} (${rev.username})`;
+    } else if (rev.type === 'set_operator_active') {
+      data.operators = (data.operators || []).map(o => o.id === rev.opId ? { ...o, active: Boolean(rev.active) } : o);
+      revertDescription = `בוטל שינוי סטטוס למקליד ${rev.targetName}`;
+    } else if (rev.type === 'restore_operator' && rev.operator) {
+      data.operators = [...(data.operators || []), { ...rev.operator }];
+      revertDescription = `שוחזר חשבון מקליד שנמחק: ${rev.operator.displayName || rev.operator.username}`;
+    } else {
+      return errorResponse('סוג ביטול לא נתמך עבור פעולה זו', 400);
+    }
+
+    entry.revertedAt = Date.now();
+    addLog(data, authUser, entry.category || 'system', 'revert_log', revertDescription);
+    await saveData(env, data);
+    return jsonResponse({ status: 'ok', user: authUser, revertDescription, data: sanitizeForRole(data, authUser) });
+  },
+
   async delete_pledger({ req, env, data, authUser }) {
     const code = String(req.code || '').trim();
     const found = data.pledgers.find(item => String(item.code) === code);
     data.pledgers = data.pledgers.filter(item => String(item.code) !== code);
     if (found) {
-      addLog(data, authUser, 'fundraiser', 'delete_pledger', `נמחק מתרים #${found.code} ${found.name}`);
+      addLog(
+        data,
+        authUser,
+        'fundraiser',
+        'delete_pledger',
+        `נמחק מתרים #${found.code} ${found.name}`,
+        { type: 'delete_pledger_snapshot', pledger: { ...found } }
+      );
     }
     await saveData(env, data);
     return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
@@ -844,9 +988,23 @@ const ACTION_HANDLERS = {
     };
 
     if (nextMedia.active !== currentMedia.active) {
-      addLog(data, authUser, 'media', 'media_visibility', nextMedia.active ? 'מצגת/וידאו הועלתה לשידור' : 'מצגת/וידאו נסגרה');
+      addLog(
+        data,
+        authUser,
+        'media',
+        'media_visibility',
+        nextMedia.active ? 'מצגת/וידאו הועלתה לשידור' : 'מצגת/וידאו נסגרה',
+        { type: 'media_snapshot', media: { ...currentMedia } }
+      );
     } else if (nextMedia.playing !== currentMedia.playing) {
-      addLog(data, authUser, 'media', 'media_playback', nextMedia.playing ? 'ניגון המצגת חודש' : 'ניגון המצגת הושהה');
+      addLog(
+        data,
+        authUser,
+        'media',
+        'media_playback',
+        nextMedia.playing ? 'ניגון המצגת חודש' : 'ניגון המצגת הושהה',
+        { type: 'media_snapshot', media: { ...currentMedia } }
+      );
     }
 
     data.media = nextMedia;
