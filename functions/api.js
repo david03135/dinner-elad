@@ -1,0 +1,428 @@
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0'
+};
+
+function getDefaultPopup() {
+  return {
+    id: 0,
+    type: 'pledge',
+    title: '',
+    amount: 0,
+    note: '',
+    duration: 7,
+    timestamp: 0
+  };
+}
+
+function getDefaultData() {
+  return {
+    title: 'קרן הבניין • והראנו בבנינו',
+    subtitle: 'קהילת תורת חסד אלעד',
+    globalGoal: 1000000,
+    logoUrl: '',
+    bgUrl: '',
+    fontDataUrl: '',
+    cardOpacity: 82,
+    primaryColor: '#0b142e',
+    accentColor: '#e2be65',
+    autoGoal: false,
+    autoPopupOnAdd: true,
+    pledgers: [],
+    popup: getDefaultPopup()
+  };
+}
+
+function jsonResponse(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...CORS_HEADERS
+    }
+  });
+}
+
+function errorResponse(message, status = 400) {
+  return jsonResponse({ status: 'error', message }, status);
+}
+
+async function loadData(kv) {
+  const defaults = getDefaultData();
+  if (!kv) return defaults;
+  const raw = await kv.get('campaign_state', { type: 'json' });
+  if (!raw || typeof raw !== 'object') {
+    await kv.put('campaign_state', JSON.stringify(defaults));
+    return defaults;
+  }
+  return { ...defaults, ...raw };
+}
+
+async function saveData(kv, data) {
+  await kv.put('campaign_state', JSON.stringify(data));
+}
+
+function buildPopup(type, title, amount, note, duration = 7) {
+  return {
+    id: Date.now(),
+    type,
+    title: String(title || '').trim(),
+    amount: Math.max(0, Number(amount) || 0),
+    note: String(note || '').trim(),
+    duration: Math.max(3, Math.min(30, Number(duration) || 7)),
+    timestamp: Math.floor(Date.now() / 1000)
+  };
+}
+
+async function removeOldLogos(bucket) {
+  if (!bucket) return;
+  const exts = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'];
+  await Promise.all(
+    exts.map(ext => bucket.delete(`logo.${ext}`).catch(() => {}))
+  );
+}
+
+export async function onRequestOptions() {
+  return new Response(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function onRequestGet({ env }) {
+  try {
+    const data = await loadData(env.DINNER_KV);
+    return jsonResponse({ status: 'ok', data });
+  } catch (err) {
+    return errorResponse('שגיאה בקריאת נתונים מהשרת: ' + err.message, 500);
+  }
+}
+
+export async function onRequestPost({ request, env }) {
+  try {
+    const adminPass = String(env.ADMIN_PASSWORD || '');
+    if (!adminPass) {
+      return errorResponse('משתנה סביבה ADMIN_PASSWORD לא הוגדר בשרת', 500);
+    }
+
+    const contentType = request.headers.get('content-type') || '';
+    let req = {};
+    let uploadedFile = null;
+
+    if (contentType.includes('multipart/form-data')) {
+      const formData = await request.formData();
+      req.action = String(formData.get('action') || '');
+      req.password = String(formData.get('password') || '');
+      const fileEntry = formData.get('logo');
+      if (fileEntry && typeof fileEntry === 'object' && typeof fileEntry.arrayBuffer === 'function') {
+        uploadedFile = fileEntry;
+      }
+    } else {
+      req = await request.json();
+    }
+
+    if (String(req.password || '') !== adminPass) {
+      return errorResponse('סיסמת ניהול שגויה', 401);
+    }
+
+    const kv = env.DINNER_KV;
+    if (!kv) {
+      return errorResponse('חיבור מסד נתונים DINNER_KV חסר בהגדרות הפרויקט', 500);
+    }
+
+    const action = String(req.action || '');
+    const data = await loadData(kv);
+
+    if (action === 'auth') {
+      return jsonResponse({ status: 'ok', data });
+    }
+
+    if (action === 'upload_logo') {
+      const bucket = env['dinner-assets'];
+      if (!bucket) {
+        return errorResponse('חיבור אחסון R2 בשם dinner-assets חסר בהגדרות הפרויקט', 500);
+      }
+
+      const publicBase = String(env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+      if (!publicBase) {
+        return errorResponse('משתנה סביבה R2_PUBLIC_URL חסר בהגדרות הפרויקט', 500);
+      }
+
+      if (!uploadedFile || uploadedFile.size === 0) {
+        return errorResponse('לא התקבל קובץ תמונה תקין להעלאה', 400);
+      }
+
+      const fileName = String(uploadedFile.name || 'logo.png');
+      const extMatch = fileName.toLowerCase().match(/\.([a-z0-9]+)$/);
+      const ext = extMatch ? extMatch[1] : 'png';
+      const allowedExt = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'];
+
+      if (!allowedExt.includes(ext)) {
+        return errorResponse('פורמט קובץ לא נתמך (מותרים: PNG, JPG, WEBP, SVG, GIF)', 400);
+      }
+
+      const mimeMap = {
+        png: 'image/png',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        webp: 'image/webp',
+        svg: 'image/svg+xml',
+        gif: 'image/gif'
+      };
+
+      await removeOldLogos(bucket);
+
+      const objectKey = `logo.${ext}`;
+      const buffer = await uploadedFile.arrayBuffer();
+
+      await bucket.put(objectKey, buffer, {
+        httpMetadata: {
+          contentType: uploadedFile.type || mimeMap[ext] || 'application/octet-stream',
+          cacheControl: 'public, max-age=31536000'
+        }
+      });
+
+      const fullUrl = `${publicBase}/${objectKey}?v=${Date.now()}`;
+      data.logoUrl = fullUrl;
+      await saveData(kv, data);
+
+      return jsonResponse({ status: 'ok', logoUrl: fullUrl, data });
+    }
+
+    if (action === 'update_settings') {
+      if (req.title !== undefined) data.title = String(req.title).trim();
+      if (req.subtitle !== undefined) data.subtitle = String(req.subtitle).trim();
+      if (req.globalGoal !== undefined) data.globalGoal = Math.max(0, Number(req.globalGoal) || 0);
+
+      ['logoUrl', 'bgUrl', 'fontDataUrl'].forEach(field => {
+        if (req[field] !== undefined) {
+          data[field] = String(req[field]).trim();
+        }
+      });
+
+      if (data.logoUrl === '') {
+        await removeOldLogos(env['dinner-assets']);
+      }
+
+      if (req.cardOpacity !== undefined) {
+        data.cardOpacity = Math.max(0, Math.min(100, Number(req.cardOpacity) || 82));
+      }
+      if (typeof req.primaryColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(req.primaryColor)) {
+        data.primaryColor = req.primaryColor;
+      }
+      if (typeof req.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(req.accentColor)) {
+        data.accentColor = req.accentColor;
+      }
+
+      await saveData(kv, data);
+      return jsonResponse({ status: 'ok', data });
+    }
+
+    if (action === 'restore_backup') {
+      const backup = req.backupData;
+      if (!backup || typeof backup !== 'object' || !Array.isArray(backup.pledgers)) {
+        return errorResponse('קובץ הגיבוי אינו תקין', 400);
+      }
+      const merged = { ...getDefaultData(), ...backup };
+      await saveData(kv, merged);
+      return jsonResponse({ status: 'ok', data: merged });
+    }
+
+    if (action === 'reset_fundraisers') {
+      if (String(req.confirmPassword || '') !== adminPass) {
+        return errorResponse('סיסמת הניהול לאימות איפוס שגויה', 403);
+      }
+      const resetMode = String(req.resetMode || 'zero_goals');
+      if (resetMode === 'delete_all') {
+        data.pledgers = [];
+      } else {
+        const now = Math.floor(Date.now() / 1000);
+        data.pledgers = data.pledgers.map(p => ({
+          ...p,
+          pledged: 0,
+          note: '',
+          updatedAt: now
+        }));
+      }
+      data.popup = getDefaultPopup();
+      await saveData(kv, data);
+      return jsonResponse({ status: 'ok', data });
+    }
+
+    if (action === 'save_fundraiser') {
+      const origCode = String(req.origCode || '').trim();
+      const code = String(req.code || '').trim();
+      const name = String(req.name || '').trim();
+
+      if (!code || !name) {
+        return errorResponse('חובה להזין מספר מתרים ושם מלא', 400);
+      }
+
+      const duplicate = data.pledgers.some(item => String(item.code) === code && code !== origCode);
+      if (duplicate) {
+        return errorResponse('מספר מתרים זה כבר קיים במערכת', 400);
+      }
+
+      const now = Math.floor(Date.now() / 1000);
+      let found = false;
+
+      if (origCode) {
+        data.pledgers = data.pledgers.map(p => {
+          if (String(p.code) === origCode) {
+            found = true;
+            return { ...p, code, name, updatedAt: now };
+          }
+          return p;
+        });
+      }
+
+      if (!found) {
+        data.pledgers.push({
+          id: `fr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          code,
+          name,
+          pledged: 0,
+          note: '',
+          updatedAt: now
+        });
+      }
+
+      await saveData(kv, data);
+      return jsonResponse({ status: 'ok', data });
+    }
+
+    if (action === 'import_fundraisers') {
+      const rows = Array.isArray(req.rows) ? req.rows : [];
+      const includeGoals = Boolean(req.includeGoals);
+
+      if (rows.length === 0) {
+        return errorResponse('לא נמצאו שורות תקינות בקובץ', 400);
+      }
+
+      const indexMap = new Map();
+      data.pledgers.forEach((item, idx) => indexMap.set(String(item.code), idx));
+
+      let added = 0;
+      let updated = 0;
+      const now = Math.floor(Date.now() / 1000);
+
+      rows.forEach(row => {
+        const code = String(row.code || '').trim();
+        const name = String(row.name || '').trim();
+        if (!code || !name) return;
+
+        const hasPledged = includeGoals && row.pledged !== undefined && !isNaN(Number(row.pledged));
+        const pledgedVal = hasPledged ? Math.max(0, Number(row.pledged)) : 0;
+        const noteVal = includeGoals && row.note ? String(row.note).trim() : '';
+
+        if (indexMap.has(code)) {
+          const idx = indexMap.get(code);
+          data.pledgers[idx].name = name;
+          if (hasPledged) data.pledgers[idx].pledged = pledgedVal;
+          if (includeGoals && noteVal !== '') data.pledgers[idx].note = noteVal;
+          data.pledgers[idx].updatedAt = now;
+          updated++;
+        } else {
+          data.pledgers.push({
+            id: `fr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            code,
+            name,
+            pledged: hasPledged ? pledgedVal : 0,
+            note: includeGoals ? noteVal : '',
+            updatedAt: now
+          });
+          indexMap.set(code, data.pledgers.length - 1);
+          added++;
+        }
+      });
+
+      await saveData(kv, data);
+      const goalSuffix = includeGoals ? ' (כולל יעדים)' : '';
+      return jsonResponse({
+        status: 'ok',
+        data,
+        summary: `נוספו ${added} מתרימים חדשים, עודכנו ${updated} קיימים${goalSuffix}`
+      });
+    }
+
+    if (action === 'update_pledge') {
+      const code = String(req.code || '').trim();
+      const mode = String(req.mode || 'set');
+      const amount = Number(req.amount) || 0;
+      const note = String(req.note || '').trim();
+      const triggerPopup = Boolean(req.triggerPopup);
+
+      if (!code) {
+        return errorResponse('נא לבחור מתרים', 400);
+      }
+
+      let found = false;
+      const now = Math.floor(Date.now() / 1000);
+
+      data.pledgers = data.pledgers.map(p => {
+        if (String(p.code) !== code) return p;
+        found = true;
+
+        const prev = Number(p.pledged) || 0;
+        let newVal = 0;
+        let popupSum = 0;
+
+        if (mode === 'add') {
+          newVal = Math.max(0, prev + amount);
+          popupSum = amount > 0 ? amount : newVal;
+        } else {
+          newVal = Math.max(0, amount);
+          const diff = newVal - prev;
+          popupSum = diff > 0 ? diff : newVal;
+        }
+
+        const updatedNote = note !== '' ? note : (req.clearNote ? '' : (p.note || ''));
+
+        if (triggerPopup && newVal > 0) {
+          const displayNote = note !== ''
+            ? note
+            : (mode === 'add' && amount > 0
+              ? `סה״כ יעד אישי מעודכן: ₪${Math.round(newVal).toLocaleString('he-IL')}`
+              : 'שותף לבניית הבניין!');
+          data.popup = buildPopup('pledge', p.name, popupSum, displayNote, 7);
+        }
+
+        return {
+          ...p,
+          pledged: newVal,
+          note: updatedNote,
+          updatedAt: now
+        };
+      });
+
+      if (!found) {
+        return errorResponse('המתרים לא נמצא', 404);
+      }
+
+      await saveData(kv, data);
+      return jsonResponse({ status: 'ok', data });
+    }
+
+    if (action === 'delete_pledger') {
+      const code = String(req.code || '').trim();
+      data.pledgers = data.pledgers.filter(item => String(item.code) !== code);
+      await saveData(kv, data);
+      return jsonResponse({ status: 'ok', data });
+    }
+
+    if (action === 'trigger_popup') {
+      data.popup = buildPopup(
+        'custom',
+        req.title || 'הודעה מיוחדת',
+        req.amount,
+        req.note,
+        req.duration || 8
+      );
+      await saveData(kv, data);
+      return jsonResponse({ status: 'ok', data });
+    }
+
+    return errorResponse('פעולה לא מוכרת', 400);
+  } catch (err) {
+    return errorResponse('שגיאת שרת פנימית: ' + err.message, 500);
+  }
+}

@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ניהול דינר והתחייבויות | דשבורד</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d1936'/%3E%3Cpath d='M20 22h24v4H20zm0 8h24v4H20zm0 8h16v4H20z' fill='%23d4af37'/%3E%3Ccircle cx='46' cy='42' r='6' fill='%23fbe29c'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080f23;
+  --panel: #101c3d;
+  --panel-alt: #162652;
+  --gold: #d4af37;
+  --gold-light: #fbe29c;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --border: rgba(212, 175, 55, 0.28);
+  --danger: #ef4444;
+  --success: #10b981;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Heebo', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.login-wrap {
+  max-width: 400px;
+  margin: 12vh auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+}
+
+.login-wrap h1 {
+  color: var(--gold-light);
+  margin-bottom: 8px;
+  font-size: 1.6rem;
+}
+
+.login-wrap p {
+  color: var(--muted);
+  margin-bottom: 20px;
+  font-size: 0.95rem;
+}
+
+.admin-container {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: none;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 16px 24px;
+  border-radius: 16px;
+}
+
+.topbar h1 {
+  font-size: 1.45rem;
+  color: var(--gold-light);
+}
+
+.nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--panel);
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+
+.tab-btn {
+  padding: 10px 20px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tab-btn:hover {
+  color: var(--gold-light);
+  background: rgba(255,255,255,0.04);
+}
+
+.tab-btn.active {
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+  color: #0b132b;
+}
+
+.tab-panel {
+  display: none;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tab-panel.active {
+  display: flex;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 20px;
+}
+
+@media (max-width: 900px) {
+  .grid-2 { grid-template-columns: 1fr; }
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 22px;
+}
+
+.card h2 {
+  font-size: 1.2rem;
+  color: var(--gold-light);
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.form-group {
+  margin-bottom: 14px;
+}
+
+label {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+input[type="text"], input[type="number"], input[type="password"], select {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: #09122b;
+  color: #fff;
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+input[type="color"] {
+  width: 56px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #09122b;
+  cursor: pointer;
+  padding: 2px;
+}
+
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.row-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.fast-code-box {
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.fast-code-box input {
+  width: 150px;
+  font-weight: 800;
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.fast-code-status {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--gold-light);
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  cursor: pointer;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.btn {
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: none;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: opacity 0.2s, transform 0.1s;
+  text-decoration: none;
+}
+
+.btn:active { transform: scale(0.98); }
+
+.btn-gold {
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+  color: #0b132b;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--gold-light);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 0.84rem;
+  border-radius: 8px;
+}
+
+.btn-danger {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+
+.btn-danger-solid {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+th, td {
+  text-align: right;
+  padding: 11px 10px;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+}
+
+th {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.code-pill {
+  background: rgba(212, 175, 55, 0.15);
+  color: var(--gold-light);
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  display: inline-block;
+}
+
+.status-zero {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.status-active {
+  color: var(--success);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  text-align: center;
+  background: rgba(9, 18, 43, 0.6);
+}
+
+.csv-option-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(212, 175, 55, 0.12);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  padding: 8px 14px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+  cursor: pointer;
+  font-size: 0.92rem;
+  color: var(--gold-light);
+  font-weight: 600;
+}
+
+.danger-zone {
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: rgba(127, 29, 29, 0.16);
+  border-radius: 14px;
+  padding: 16px;
+  margin-top: 16px;
+}
+
+.logo-preview-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(9, 18, 43, 0.8);
+  border: 1px solid rgba(255,255,255,0.1);
+  padding: 12px;
+  border-radius: 12px;
+  margin-top: 8px;
+}
+
+.logo-preview-box img {
+  max-height: 54px;
+  max-width: 150px;
+  object-fit: contain;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 7, 18, 0.82);
+  backdrop-filter: blur(6px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 120;
+  padding: 16px;
+}
+
+.modal-backdrop.open {
+  display: flex;
+}
+
+.modal-card {
+  background: var(--panel);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  border-radius: 18px;
+  padding: 26px;
+  max-width: 440px;
+  width: 100%;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+
+.modal-card h3 {
+  color: #fca5a5;
+  font-size: 1.25rem;
+  margin-bottom: 8px;
+}
+
+.modal-card p {
+  color: var(--muted);
+  font-size: 0.94rem;
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  background: var(--panel-alt);
+  border: 1px solid var(--gold);
+  color: var(--gold-light);
+  padding: 12px 20px;
+  border-radius: 12px;
+  font-weight: 700;
+  opacity: 0;
+  transform: translateY(15px);
+  transition: all 0.3s ease;
+  pointer-events: none;
+  z-index: 99;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+</style>
+</head>
+<body>
+
+<div class="login-wrap" id="loginBox">
+  <h1>דשבורד ניהול קמפיין</h1>
+  <p>הזן סיסמת ניהול לעדכון יעדים ומתרימים</p>
+  <div class="form-group">
+    <input type="password" id="loginPass" placeholder="סיסמה...">
+  </div>
+  <button type="button" class="btn btn-gold" style="width:100%" id="loginSubmitBtn">כניסה למערכת</button>
+  <div id="loginErr" style="color:#fca5a5; margin-top:10px; font-size:0.9rem;"></div>
+</div>
+
+<div class="admin-container" id="adminApp">
+  <div class="topbar">
+    <h1>ניהול הקמפיין והמסך המרכזי</h1>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <span id="liveSummaryBadge" style="color:var(--gold-light); font-weight:700;"></span>
+      <a href="index.html" target="_blank" class="btn btn-outline btn-sm">פתח מסך ראשי ↗</a>
+    </div>
+  </div>
+
+  <div class="nav-tabs" id="navTabs">
+    <button type="button" class="tab-btn active" data-tab="goalsTab">1. עדכון יעדים ופופ-אפ</button>
+    <button type="button" class="tab-btn" data-tab="fundraisersTab">2. ניהול מתרימים (ייבוא / ייצוא / איפוס)</button>
+    <button type="button" class="tab-btn" data-tab="settingsTab">3. הגדרות, מיתוג וגיבוי</button>
+  </div>
+
+  <div id="goalsTab" class="tab-panel active">
+    <div class="grid-2">
+      <div class="card">
+        <h2>עדכון יעד אישי למתרים</h2>
+
+        <div class="fast-code-box">
+          <div>
+            <label style="margin-bottom:3px; color:var(--gold-light);">קיצור: מספר מתרים + Enter</label>
+            <input type="text" id="fastCodeInput" placeholder="מספר...">
+          </div>
+          <div class="fast-code-status" id="fastCodeStatus">הקלד מספר מתרים ולחץ Enter למעבר מהיר לסכום</div>
+        </div>
+
+        <div class="form-group">
+          <label>או בחר/סנן מתוך הרשימה *</label>
+          <input type="text" id="searchFundraiserInput" placeholder="חיפוש לפי שם או מספר..." style="margin-bottom:8px;">
+          <select id="pledgeSelect">
+            <option value="">-- בחר מתרים --</option>
+          </select>
+        </div>
+
+        <div class="row-inputs">
+          <div class="form-group">
+            <label>פעולה</label>
+            <select id="pledgeMode">
+              <option value="set">קבע יעד אישי חדש (החלף)</option>
+              <option value="add">הוסף סכום ליעד הקיים (+)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>סכום בשקלים (₪) *</label>
+            <input type="number" id="pledgeAmount" placeholder="0" min="0" step="100">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>טקסט / הקדשה מתחת לשם (אופציונלי • Enter לשמירה)</label>
+          <input type="text" id="pledgeNote" placeholder="לדוגמה: לע״נ / שולחן כבוד / יחד ננצח">
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="pledgeTriggerPopup" checked>
+          הקפץ פופ-אפ חגיגי על המסך הראשי בעת השמירה
+        </label>
+
+        <div style="display:flex; gap:10px; margin-top:12px;">
+          <button type="button" class="btn btn-gold" id="submitPledgeBtn">עדכן יעד ושגר למסך</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>שיגור פופ-אפ חופשי למסך הראשי</h2>
+        <div class="form-group">
+          <label>כותרת ראשית בפופ-אפ</label>
+          <input type="text" id="popTitle" placeholder="לדוגמה: הכרזה מיוחדת / ברכת הדרך">
+        </div>
+        <div class="row-inputs">
+          <div class="form-group">
+            <label>סכום להצגה ב-₪ (אופציונלי)</label>
+            <input type="number" id="popAmount" placeholder="0" min="0">
+          </div>
+          <div class="form-group">
+            <label>משך תצוגה (שניות)</label>
+            <input type="number" id="popDuration" value="8" min="3" max="30">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>טקסט משנה מתחת</label>
+          <input type="text" id="popNote" placeholder="שורת טקסט נוספת...">
+        </div>
+        <button type="button" class="btn btn-gold" id="sendPopupBtn">שגר פופ-אפ למסך כעת</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>סטטוס יעדים נוכחי (מתרימים על ₪0 מוסתרים מהמסך הראשי)</span>
+        <input type="text" id="tableSearchGoals" placeholder="סינון טבלה..." style="width:220px; padding:6px 12px; font-size:0.9rem;">
+      </h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>מספר מתרים</th>
+              <th>שם מתרים</th>
+              <th>יעד אישי (₪)</th>
+              <th>טקסט מתחת</th>
+              <th>סטטוס מסך</th>
+              <th>פעולה מהירה</th>
+            </tr>
+          </thead>
+          <tbody id="goalsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="fundraisersTab" class="tab-panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2 id="frFormTitle">הוספה / עריכת פרטי מתרים</h2>
+        <input type="hidden" id="frOrigCode">
+        <div class="row-inputs">
+          <div class="form-group">
+            <label>מספר מתרים (מזהה ייחודי, מוסתר מהמסך) *</label>
+            <input type="text" id="frCode" placeholder="לדוגמה: 101">
+          </div>
+          <div class="form-group">
+            <label>שם המתרים *</label>
+            <input type="text" id="frName" placeholder="שם מלא">
+          </div>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button type="button" class="btn btn-gold" id="saveFrBtn">שמור מתרים</button>
+          <button type="button" class="btn btn-outline" id="frCancelBtn" style="display:none;">ביטול עריכה</button>
+        </div>
+
+        <div class="danger-zone">
+          <div style="font-weight:800; color:#fca5a5; margin-bottom:6px;">איפוס מתרימים (דורש סיסמת ניהול)</div>
+          <div style="font-size:0.85rem; color:var(--muted); margin-bottom:12px;">
+            ניתן לאפס את כל הסכומים ל-₪0 תוך שמירת שמות המתרימים, או למחוק את כל הרשימה לחלוטין.
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-danger btn-sm" data-reset-mode="zero_goals">אפס יעדים לכל המתרימים (₪0)</button>
+            <button type="button" class="btn btn-danger-solid btn-sm" data-reset-mode="delete_all">מחק את כל המתרימים</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>ייבוא וייצוא רשימת מתרימים (CSV / Excel)</h2>
+        <div class="upload-zone">
+          <p style="margin-bottom:8px; color:var(--gold-light); font-weight:700;">העלאת קובץ CSV (מספר מתרים, שם מתרים, ויעד אישי אופציונלי)</p>
+          <p style="font-size:0.85rem; color:var(--muted); margin-bottom:14px;" id="csvHelpText">
+            כשהסימון למטה כבוי, ייובאו רק מספר מתרים ושם מתרים בלי לשנות יעדים קיימים.
+          </p>
+
+          <label class="csv-option-box">
+            <input type="checkbox" id="csvIncludeGoals">
+            <span>כלול גם ייבוא יעדים אישיים (עמודה 3 בקובץ CSV)</span>
+          </label>
+
+          <input type="file" id="csvFileInput" accept=".csv,.txt" style="display:none;">
+          <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+            <button type="button" class="btn btn-gold" id="triggerCsvBtn">בחר קובץ CSV לייבוא</button>
+            <button type="button" class="btn btn-outline" id="exportCsvBtn">ייצא את כל המתרימים ל-CSV ⬇</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>מאגר כלל המתרימים הרשומים במערכת</span>
+        <input type="text" id="tableSearchFr" placeholder="חיפוש מתרים..." style="width:220px; padding:6px 12px; font-size:0.9rem;">
+      </h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>מספר מתרים</th>
+              <th>שם מתרים</th>
+              <th>יעד אישי נוכחי</th>
+              <th>ניהול</th>
+            </tr>
+          </thead>
+          <tbody id="fundraisersTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="settingsTab" class="tab-panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>הגדרות קמפיין ומיתוג המסך הראשי</h2>
+        <div class="form-group">
+          <label>שם הקמפיין (כותרת ראשית במסך)</label>
+          <input type="text" id="setTitle">
+        </div>
+        <div class="form-group">
+          <label>כותרת משנה</label>
+          <input type="text" id="setSubtitle">
+        </div>
+        <div class="form-group">
+          <label>יעד הקמפיין הכללי בשקלים (₪)</label>
+          <input type="number" id="setGlobalGoal" min="0" step="1000">
+        </div>
+
+        <div class="row-inputs">
+          <div class="form-group">
+            <label>צבע ראשי (רקע קטיפה)</label>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <input type="color" id="setPrimaryColor" value="#0d1936">
+              <button type="button" class="btn btn-outline btn-sm" id="resetPrimaryBtn">איפוס כחול</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>צבע משני (זהב / הדגשות)</label>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <input type="color" id="setAccentColor" value="#d4af37">
+              <button type="button" class="btn btn-outline btn-sm" id="resetAccentBtn">איפוס זהב</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>לוגו הדינר (העלאת קובץ ל-R2 באיכות מלאה או הדבקת קישור URL)</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
+            <button type="button" class="btn btn-outline btn-sm" id="triggerLogoBtn">העלה קובץ לוגו לענן</button>
+            <button type="button" class="btn btn-danger btn-sm" id="clearLogoBtn">הסר לוגו</button>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="text" id="setLogoUrl" dir="ltr" placeholder="https://pub-....r2.dev/logo.png" style="text-align:left;">
+            <a id="openLogoUrlBtn" href="#" target="_blank" class="btn btn-outline btn-sm" style="display:none; white-space:nowrap;">בדוק קישור ↗</a>
+          </div>
+          <div class="logo-preview-box" id="logoPreviewWrap" style="display:none;">
+            <img id="logoPreviewImg" alt="תצוגה מקדימה של הלוגו">
+            <span id="logoPreviewStatus" style="font-size:0.85rem; color:var(--muted);">תצוגה מקדימה של הלוגו השמור באיכות מלאה</span>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-gold" id="saveSettingsBtn">שמור הגדרות ומיתוג</button>
+      </div>
+
+      <div class="card">
+        <h2>גיבוי ושחזור מלא של נתוני השרת</h2>
+        <p style="color:var(--muted); font-size:0.95rem; margin-bottom:16px; line-height:1.5;">
+          כאן ניתן להוריד עותק מלא של נתוני הקמפיין (כולל כל המתרימים, היעדים וההגדרות) למחשב האישי, או לשחזר את המערכת מקובץ גיבוי קודם.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div class="upload-zone">
+            <p style="color:var(--gold-light); font-weight:700; margin-bottom:10px;">שמירת גיבוי מלא למחשב</p>
+            <button type="button" class="btn btn-gold" id="downloadBackupBtn">הורד קובץ גיבוי מלא (.json) ⬇</button>
+          </div>
+
+          <div class="upload-zone">
+            <p style="color:#fca5a5; font-weight:700; margin-bottom:8px;">שחזור נתונים מקובץ גיבוי</p>
+            <p style="font-size:0.83rem; color:var(--muted); margin-bottom:12px;">פעולה זו תחליף את הנתונים הקיימים בשרת בתוכן קובץ הגיבוי.</p>
+            <input type="file" id="backupRestoreInput" accept=".json" style="display:none;">
+            <button type="button" class="btn btn-outline" id="triggerRestoreBtn">בחר קובץ גיבוי לשחזור ⬆</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="resetModal">
+  <div class="modal-card">
+    <h3 id="resetModalTitle">אישור איפוס מתרימים</h3>
+    <p id="resetModalDesc"></p>
+    <div class="form-group">
+      <label>הקלד סיסמת ניהול לאישור הפעולה *</label>
+      <input type="password" id="resetConfirmPass" placeholder="סיסמת ניהול...">
+    </div>
+    <div id="resetModalErr" style="color:#fca5a5; font-size:0.88rem; margin-bottom:12px;"></div>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button type="button" class="btn btn-outline" id="closeResetModalBtn">ביטול</button>
+      <button type="button" class="btn btn-danger-solid" id="executeResetBtn">בצע איפוס כעת</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const AdminApp = (() => {
+  const API_URL = '/api';
+  const STORAGE_KEY = 'dinner_admin_pass';
+
+  const state = {
+    adminPass: sessionStorage.getItem(STORAGE_KEY) || '',
+    data: null,
+    pendingResetMode: 'zero_goals',
+    toastTimer: null
+  };
+
+  const dom = {};
+
+  function cacheDom() {
+    [
+      'loginBox', 'loginPass', 'loginSubmitBtn', 'loginErr', 'adminApp',
+      'liveSummaryBadge', 'navTabs', 'fastCodeInput', 'fastCodeStatus',
+      'searchFundraiserInput', 'pledgeSelect', 'pledgeMode', 'pledgeAmount',
+      'pledgeNote', 'pledgeTriggerPopup', 'submitPledgeBtn', 'popTitle',
+      'popAmount', 'popDuration', 'popNote', 'sendPopupBtn', 'tableSearchGoals',
+      'goalsTableBody', 'frFormTitle', 'frOrigCode', 'frCode', 'frName',
+      'saveFrBtn', 'frCancelBtn', 'csvHelpText', 'csvIncludeGoals',
+      'csvFileInput', 'triggerCsvBtn', 'exportCsvBtn', 'tableSearchFr',
+      'fundraisersTableBody', 'setTitle', 'setSubtitle', 'setGlobalGoal',
+      'setPrimaryColor', 'resetPrimaryBtn', 'setAccentColor', 'resetAccentBtn',
+      'logoFileInput', 'triggerLogoBtn', 'clearLogoBtn', 'setLogoUrl',
+      'openLogoUrlBtn', 'logoPreviewWrap', 'logoPreviewImg', 'logoPreviewStatus',
+      'saveSettingsBtn', 'downloadBackupBtn',
+      'backupRestoreInput', 'triggerRestoreBtn', 'resetModal', 'resetModalTitle',
+      'resetModalDesc', 'resetConfirmPass', 'resetModalErr', 'closeResetModalBtn',
+      'executeResetBtn', 'toast'
+    ].forEach(id => {
+      dom[id] = document.getElementById(id);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  function sortByCode(list) {
+    return [...list].sort((a, b) =>
+      String(a.code).localeCompare(String(b.code), undefined, { numeric: true })
+    );
+  }
+
+  function findPledgerByCode(code) {
+    return (state.data?.pledgers || []).find(p => String(p.code) === String(code));
+  }
+
+  function showToast(msg) {
+    dom.toast.textContent = msg;
+    dom.toast.classList.add('show');
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => dom.toast.classList.remove('show'), 2800);
+  }
+
+  async function apiCall(payload) {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, password: state.adminPass })
+    });
+    const text = await res.text();
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch (e) {
+      throw new Error('השרת החזיר תגובה לא תקינה (נסה לרענן את הדף)');
+    }
+    if (!res.ok || json.status !== 'ok') {
+      throw new Error(json.message || 'שגיאת שרת');
+    }
+    return json;
+  }
+
+  async function doLogin() {
+    state.adminPass = dom.loginPass.value;
+    try {
+      const res = await apiCall({ action: 'auth' });
+      sessionStorage.setItem(STORAGE_KEY, state.adminPass);
+      dom.loginBox.style.display = 'none';
+      dom.adminApp.style.display = 'flex';
+      applyData(res.data);
+    } catch (e) {
+      dom.loginErr.textContent = e.message;
+    }
+  }
+
+  function applyData(data) {
+    state.data = data;
+    dom.setTitle.value = data.title || '';
+    dom.setSubtitle.value = data.subtitle || '';
+    dom.setGlobalGoal.value = data.globalGoal || 0;
+    dom.setPrimaryColor.value = data.primaryColor || '#0d1936';
+    dom.setAccentColor.value = data.accentColor || '#d4af37';
+    dom.setLogoUrl.value = data.logoUrl || '';
+    updateLogoPreview();
+
+    const list = data.pledgers || [];
+    const total = list.reduce((s, p) => s + Number(p.pledged || 0), 0);
+    const activeCount = list.filter(p => Number(p.pledged || 0) > 0).length;
+    dom.liveSummaryBadge.textContent = `סה״כ: ₪${Math.round(total).toLocaleString('he-IL')} (${activeCount} פעילים מתוך ${list.length})`;
+
+    filterFundraiserSelect();
+    renderGoalsTable();
+    renderFundraisersTable();
+  }
+
+  function switchTab(tabId) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === tabId);
+    });
+    const target = document.getElementById(tabId);
+    if (target) target.classList.add('active');
+  }
+
+  function previewFastCode() {
+    const code = dom.fastCodeInput.value.trim();
+    if (!code) {
+      dom.fastCodeStatus.textContent = 'הקלד מספר מתרים ולחץ Enter למעבר מהיר לסכום';
+      dom.fastCodeStatus.style.color = 'var(--gold-light)';
+      return;
+    }
+    const match = findPledgerByCode(code);
+    if (match) {
+      dom.fastCodeStatus.textContent = `נמצא: ${match.name} (יעד נוכחי: ₪${Number(match.pledged || 0).toLocaleString('he-IL')}) — לחץ Enter`;
+      dom.fastCodeStatus.style.color = 'var(--success)';
+    } else {
+      dom.fastCodeStatus.textContent = `מספר מתרים "${code}" לא נמצא במאגר`;
+      dom.fastCodeStatus.style.color = '#fca5a5';
+    }
+  }
+
+  function handleFastCodeEnter(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const code = dom.fastCodeInput.value.trim();
+    if (!code) return;
+    const match = findPledgerByCode(code);
+    if (!match) {
+      showToast(`לא נמצא מתרים עם מספר ${code}`);
+      return;
+    }
+    dom.searchFundraiserInput.value = '';
+    filterFundraiserSelect();
+    dom.pledgeSelect.value = String(match.code);
+    onSelectFundraiserChange();
+    dom.pledgeAmount.focus();
+    dom.pledgeAmount.select();
+  }
+
+  function filterFundraiserSelect() {
+    const q = dom.searchFundraiserInput.value.trim().toLowerCase();
+    const currentVal = dom.pledgeSelect.value;
+    const sorted = sortByCode(state.data?.pledgers || []);
+
+    const filtered = sorted.filter(p =>
+      String(p.code).toLowerCase().includes(q) ||
+      String(p.name).toLowerCase().includes(q)
+    );
+
+    dom.pledgeSelect.innerHTML = '<option value="">-- בחר מתרים --</option>' +
+      filtered.map(p =>
+        `<option value="${escapeHtml(p.code)}">[${escapeHtml(p.code)}] ${escapeHtml(p.name)} (נוכחי: ₪${Number(p.pledged || 0).toLocaleString('he-IL')})</option>`
+      ).join('');
+
+    if (currentVal && filtered.some(p => String(p.code) === currentVal)) {
+      dom.pledgeSelect.value = currentVal;
+    }
+  }
+
+  function onSelectFundraiserChange() {
+    const p = findPledgerByCode(dom.pledgeSelect.value);
+    if (!p) return;
+    dom.fastCodeInput.value = p.code;
+    previewFastCode();
+    dom.pledgeNote.value = p.note || '';
+    dom.pledgeAmount.value = dom.pledgeMode.value === 'set' ? (p.pledged || 0) : '';
+  }
+
+  function renderGoalsTable() {
+    const q = dom.tableSearchGoals.value.trim().toLowerCase();
+    const list = [...(state.data?.pledgers || [])]
+      .filter(p => String(p.code).toLowerCase().includes(q) || String(p.name).toLowerCase().includes(q))
+      .sort((a, b) => Number(b.pledged || 0) - Number(a.pledged || 0));
+
+    if (list.length === 0) {
+      dom.goalsTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted);">לא נמצאו מתרימים</td></tr>';
+      return;
+    }
+
+    dom.goalsTableBody.innerHTML = list.map(p => {
+      const val = Number(p.pledged || 0);
+      const isVisible = val > 0;
+      return `
+        <tr data-code="${escapeHtml(p.code)}">
+          <td><span class="code-pill">${escapeHtml(p.code)}</span></td>
+          <td><strong>${escapeHtml(p.name)}</strong></td>
+          <td style="color:${isVisible ? 'var(--gold-light)' : 'var(--muted)'}; font-weight:800;">₪${val.toLocaleString('he-IL')}</td>
+          <td style="color:var(--muted); font-size:0.9rem;">${escapeHtml(p.note || '-')}</td>
+          <td>${isVisible ? '<span class="status-active">מוצג במסך</span>' : '<span class="status-zero">מוסתר (0)</span>'}</td>
+          <td>
+            <div class="quick-actions">
+              <button type="button" class="btn btn-outline btn-sm" data-action="select-goal">עדכן יעד</button>
+              ${isVisible ? '<button type="button" class="btn btn-danger btn-sm" data-action="zero-goal">אפס ל-0</button>' : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function selectForUpdate(code) {
+    dom.searchFundraiserInput.value = '';
+    filterFundraiserSelect();
+    dom.pledgeSelect.value = code;
+    onSelectFundraiserChange();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    dom.pledgeAmount.focus();
+  }
+
+  async function resetToZero(code) {
+    const p = findPledgerByCode(code);
+    if (!p) return;
+    if (!confirm(`לאפס את היעד של ${p.name} ל-0? (יוסר מהמסך הראשי)`)) return;
+    try {
+      const res = await apiCall({
+        action: 'update_pledge',
+        code,
+        mode: 'set',
+        amount: 0,
+        note: '',
+        clearNote: true,
+        triggerPopup: false
+      });
+      applyData(res.data);
+      showToast('היעד אופס ל-0');
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  async function submitPledgeUpdate() {
+    const code = dom.pledgeSelect.value;
+    if (!code) return alert('נא לבחור מתרים מהרשימה או להזין מספר מתרים וללחוץ Enter');
+    const amount = Number(dom.pledgeAmount.value);
+    if (isNaN(amount) || amount < 0) return alert('נא להזין סכום תקין');
+
+    try {
+      const res = await apiCall({
+        action: 'update_pledge',
+        code,
+        mode: dom.pledgeMode.value,
+        amount,
+        note: dom.pledgeNote.value.trim(),
+        triggerPopup: dom.pledgeTriggerPopup.checked
+      });
+      applyData(res.data);
+      dom.pledgeAmount.value = '';
+      dom.fastCodeInput.value = '';
+      previewFastCode();
+      dom.fastCodeInput.focus();
+      showToast('היעד האישי עודכן בהצלחה!');
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  async function sendManualPopup() {
+    const title = dom.popTitle.value.trim();
+    if (!title) return alert('נא להזין כותרת לפופ-אפ');
+    try {
+      const res = await apiCall({
+        action: 'trigger_popup',
+        title,
+        amount: Number(dom.popAmount.value) || 0,
+        note: dom.popNote.value.trim(),
+        duration: Number(dom.popDuration.value) || 8
+      });
+      applyData(res.data);
+      showToast('הפופ-אפ שוגר למסך הראשי!');
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  function renderFundraisersTable() {
+    const q = dom.tableSearchFr.value.trim().toLowerCase();
+    const list = sortByCode(state.data?.pledgers || [])
+      .filter(p => String(p.code).toLowerCase().includes(q) || String(p.name).toLowerCase().includes(q));
+
+    if (list.length === 0) {
+      dom.fundraisersTableBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--muted);">אין מתרימים במאגר</td></tr>';
+      return;
+    }
+
+    dom.fundraisersTableBody.innerHTML = list.map(p => `
+      <tr data-code="${escapeHtml(p.code)}">
+        <td><span class="code-pill">${escapeHtml(p.code)}</span></td>
+        <td><strong>${escapeHtml(p.name)}</strong></td>
+        <td>₪${Number(p.pledged || 0).toLocaleString('he-IL')}</td>
+        <td>
+          <div class="quick-actions">
+            <button type="button" class="btn btn-outline btn-sm" data-action="edit-fr">ערוך פרטים</button>
+            <button type="button" class="btn btn-danger btn-sm" data-action="delete-fr">מחק</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function saveFundraiser() {
+    const code = dom.frCode.value.trim();
+    const name = dom.frName.value.trim();
+    const origCode = dom.frOrigCode.value.trim();
+    if (!code || !name) return alert('חובה למלא מספר מתרים ושם מלא');
+
+    try {
+      const res = await apiCall({ action: 'save_fundraiser', origCode, code, name });
+      resetFundraiserForm();
+      applyData(res.data);
+      showToast('פרטי המתרים נשמרו');
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  function editFundraiser(code) {
+    const p = findPledgerByCode(code);
+    if (!p) return;
+    dom.frOrigCode.value = p.code;
+    dom.frCode.value = p.code;
+    dom.frName.value = p.name;
+    dom.frFormTitle.textContent = 'עריכת מתרים: ' + p.name;
+    dom.frCancelBtn.style.display = 'inline-flex';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetFundraiserForm() {
+    dom.frOrigCode.value = '';
+    dom.frCode.value = '';
+    dom.frName.value = '';
+    dom.frFormTitle.textContent = 'הוספה / עריכת פרטי מתרים';
+    dom.frCancelBtn.style.display = 'none';
+  }
+
+  async function deleteFundraiser(code) {
+    const p = findPledgerByCode(code);
+    if (!p) return;
+    if (!confirm(`למחוק לצמיתות את המתרים ${p.name} (מספר ${code})?`)) return;
+    try {
+      const res = await apiCall({ action: 'delete_pledger', code });
+      applyData(res.data);
+      showToast('המתרים נמחק');
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  function openResetModal(mode) {
+    state.pendingResetMode = mode;
+    dom.resetConfirmPass.value = '';
+    dom.resetModalErr.textContent = '';
+
+    if (mode === 'delete_all') {
+      dom.resetModalTitle.textContent = 'מחיקת כל רשימת המתרימים';
+      dom.resetModalDesc.textContent = 'פעולה זו תמחק לצמיתות את כל המתרימים, מספריהם והיעדים שלהם מהשרת. אנא הזן סיסמת ניהול לאישור.';
+    } else {
+      dom.resetModalTitle.textContent = 'איפוס יעדים לכל המתרימים';
+      dom.resetModalDesc.textContent = 'פעולה זו תאפס ל-₪0 את כל הסכומים וההערות של המתרימים (השמות ומספרי המתרימים יישמרו). אנא הזן סיסמת ניהול לאישור.';
+    }
+
+    dom.resetModal.classList.add('open');
+    setTimeout(() => dom.resetConfirmPass.focus(), 50);
+  }
+
+  function closeResetModal() {
+    dom.resetModal.classList.remove('open');
+  }
+
+  async function executeResetFundraisers() {
+    const confirmPassword = dom.resetConfirmPass.value;
+    if (!confirmPassword) {
+      dom.resetModalErr.textContent = 'נא להזין סיסמת ניהול';
+      return;
+    }
+    try {
+      const res = await apiCall({
+        action: 'reset_fundraisers',
+        resetMode: state.pendingResetMode,
+        confirmPassword
+      });
+      closeResetModal();
+      applyData(res.data);
+      showToast(state.pendingResetMode === 'delete_all' ? 'כל המתרימים נמחקו בהצלחה' : 'כל היעדים אופסו ל-₪0');
+    } catch (e) {
+      dom.resetModalErr.textContent = e.message;
+    }
+  }
+
+  function updateCsvHelpText() {
+    dom.csvHelpText.textContent = dom.csvIncludeGoals.checked
+      ? 'מבנה הקובץ: עמודה 1 מספר מתרים | עמודה 2 שם מתרים | עמודה 3 יעד אישי בש״ח (ועמודה 4 הערה אופציונלית).'
+      : 'כשהסימון למטה כבוי, ייובאו רק מספר מתרים ושם מתרים בלי לשנות יעדים קיימים.';
+  }
+
+  function readFileAsText(file, encoding) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = e => resolve(String(e.target.result || ''));
+      reader.onerror = () => reject(new Error('שגיאה בקריאת הקובץ'));
+      reader.readAsText(file, encoding);
+    });
+  }
+
+  function parseCsvLine(line, sep) {
+    const result = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === sep && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  }
+
+  async function handleCsvUpload(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    try {
+      let text = await readFileAsText(file, 'UTF-8');
+      if (text.includes('\uFFFD')) {
+        text = await readFileAsText(file, 'windows-1255');
+      }
+
+      const includeGoals = dom.csvIncludeGoals.checked;
+      const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const rows = [];
+
+      lines.forEach((line, index) => {
+        const sep = line.includes(';') ? ';' : ',';
+        const parts = parseCsvLine(line, sep);
+        if (parts.length < 2) return;
+
+        const col1 = parts[0];
+        const col2 = parts[1];
+
+        if (index === 0 && (col1.includes('מספר') || col1.includes('שם') || col1.toLowerCase().includes('id') || col1.toLowerCase().includes('name'))) {
+          return;
+        }
+
+        let code = col1;
+        let name = col2;
+        if (isNaN(Number(col1)) && !isNaN(Number(col2))) {
+          code = col2;
+          name = col1;
+        }
+
+        if (code && name) {
+          const rowObj = { code, name };
+          if (includeGoals && parts.length >= 3) {
+            const cleanGoalStr = String(parts[2] || '').replace(/[^\d.-]/g, '');
+            if (cleanGoalStr !== '' && !isNaN(Number(cleanGoalStr))) {
+              rowObj.pledged = Math.max(0, Number(cleanGoalStr));
+            }
+            if (parts.length >= 4 && parts[3]) {
+              rowObj.note = parts[3];
+            }
+          }
+          rows.push(rowObj);
+        }
+      });
+
+      if (rows.length === 0) {
+        return alert('לא זוהו שורות תקינות בקובץ. ודא שיש עמודת מספר מתרים ועמודת שם.');
+      }
+
+      const res = await apiCall({ action: 'import_fundraisers', rows, includeGoals });
+      applyData(res.data);
+      showToast(res.summary || 'הייבוא הושלם בהצלחה!');
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  function exportToCsv() {
+    const list = sortByCode(state.data?.pledgers || []);
+    const header = ['מספר מתרים', 'שם מתרים', 'יעד אישי', 'הערה'];
+    const rows = list.map(p => [
+      `"${String(p.code || '').replace(/"/g, '""')}"`,
+      `"${String(p.name || '').replace(/"/g, '""')}"`,
+      Number(p.pledged || 0),
+      `"${String(p.note || '').replace(/"/g, '""')}"`
+    ]);
+    const csvContent = '\uFEFF' + [header.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'matrimim_export.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleLogoFile(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('action', 'upload_logo');
+    formData.append('password', state.adminPass);
+    formData.append('logo', file);
+
+    try {
+      showToast('מעלה לוגו באיכות מלאה לענן...');
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        body: formData
+      });
+      const text = await res.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (err) {
+        throw new Error('השרת החזיר תגובה לא תקינה בעת העלאת התמונה');
+      }
+      if (!res.ok || json.status !== 'ok') {
+        throw new Error(json.message || 'שגיאה בהעלאת הלוגו');
+      }
+      applyData(json.data);
+      if (json.logoUrl) {
+        dom.setLogoUrl.value = json.logoUrl;
+        updateLogoPreview();
+      }
+      showToast('הלוגו נשמר בענן באיכות מלאה והקישור עודכן בשורה!');
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  function updateLogoPreview() {
+    const val = dom.setLogoUrl.value.trim();
+    if (val) {
+      dom.logoPreviewImg.onerror = () => {
+        dom.logoPreviewStatus.textContent = 'שגיאה בטעינת התמונה מהקישור — בדוק הרשאות Public ב-R2 או את הכתובת';
+        dom.logoPreviewStatus.style.color = '#fca5a5';
+      };
+      dom.logoPreviewImg.onload = () => {
+        dom.logoPreviewStatus.textContent = 'הלוגו נטען בהצלחה באיכות מלאה!';
+        dom.logoPreviewStatus.style.color = 'var(--success)';
+      };
+      dom.logoPreviewImg.src = val;
+      dom.logoPreviewWrap.style.display = 'flex';
+      dom.openLogoUrlBtn.href = val;
+      dom.openLogoUrlBtn.style.display = 'inline-flex';
+    } else {
+      dom.logoPreviewImg.removeAttribute('src');
+      dom.logoPreviewWrap.style.display = 'none';
+      dom.openLogoUrlBtn.style.display = 'none';
+    }
+  }
+
+  async function saveSettings() {
+    try {
+      const res = await apiCall({
+        action: 'update_settings',
+        title: dom.setTitle.value,
+        subtitle: dom.setSubtitle.value,
+        globalGoal: Number(dom.setGlobalGoal.value) || 0,
+        primaryColor: dom.setPrimaryColor.value,
+        accentColor: dom.setAccentColor.value,
+        logoUrl: dom.setLogoUrl.value.trim()
+      });
+      applyData(res.data);
+      showToast('ההגדרות והמיתוג נשמרו בשרת!');
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  function downloadFullBackup() {
+    if (!state.data) return;
+    const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dinner_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('קובץ הגיבוי הורד למחשב');
+  }
+
+  async function handleBackupRestore(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!confirm('האם אתה בטוח שברצונך לשחזר נתונים מקובץ זה? הפעולה תדרוס את הנתונים הקיימים בשרת.')) {
+      return;
+    }
+
+    try {
+      const text = await readFileAsText(file, 'UTF-8');
+      const parsed = JSON.parse(text);
+      const res = await apiCall({ action: 'restore_backup', backupData: parsed });
+      applyData(res.data);
+      showToast('הנתונים שוחזרו בהצלחה מהגיבוי!');
+    } catch (err) {
+      alert('שגיאה בשחזור הקובץ: ' + err.message);
+    }
+  }
+
+  function bindEvents() {
+    dom.loginPass.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+    dom.loginSubmitBtn.addEventListener('click', doLogin);
+
+    dom.navTabs.addEventListener('click', e => {
+      const btn = e.target.closest('.tab-btn');
+      if (btn && btn.dataset.tab) switchTab(btn.dataset.tab);
+    });
+
+    dom.fastCodeInput.addEventListener('input', previewFastCode);
+    dom.fastCodeInput.addEventListener('keydown', handleFastCodeEnter);
+    dom.searchFundraiserInput.addEventListener('input', filterFundraiserSelect);
+    dom.pledgeSelect.addEventListener('change', onSelectFundraiserChange);
+    dom.pledgeAmount.addEventListener('keydown', e => { if (e.key === 'Enter') submitPledgeUpdate(); });
+    dom.pledgeNote.addEventListener('keydown', e => { if (e.key === 'Enter') submitPledgeUpdate(); });
+    dom.submitPledgeBtn.addEventListener('click', submitPledgeUpdate);
+
+    dom.sendPopupBtn.addEventListener('click', sendManualPopup);
+    dom.tableSearchGoals.addEventListener('input', renderGoalsTable);
+
+    dom.goalsTableBody.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action]');
+      const row = e.target.closest('tr[data-code]');
+      if (!btn || !row) return;
+      const code = row.dataset.code;
+      if (btn.dataset.action === 'select-goal') selectForUpdate(code);
+      if (btn.dataset.action === 'zero-goal') resetToZero(code);
+    });
+
+    dom.saveFrBtn.addEventListener('click', saveFundraiser);
+    dom.frCancelBtn.addEventListener('click', resetFundraiserForm);
+
+    document.querySelectorAll('[data-reset-mode]').forEach(btn => {
+      btn.addEventListener('click', () => openResetModal(btn.dataset.resetMode));
+    });
+
+    dom.csvIncludeGoals.addEventListener('change', updateCsvHelpText);
+    dom.triggerCsvBtn.addEventListener('click', () => dom.csvFileInput.click());
+    dom.csvFileInput.addEventListener('change', handleCsvUpload);
+    dom.exportCsvBtn.addEventListener('click', exportToCsv);
+    dom.tableSearchFr.addEventListener('input', renderFundraisersTable);
+
+    dom.fundraisersTableBody.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action]');
+      const row = e.target.closest('tr[data-code]');
+      if (!btn || !row) return;
+      const code = row.dataset.code;
+      if (btn.dataset.action === 'edit-fr') editFundraiser(code);
+      if (btn.dataset.action === 'delete-fr') deleteFundraiser(code);
+    });
+
+    dom.resetPrimaryBtn.addEventListener('click', () => { dom.setPrimaryColor.value = '#0d1936'; });
+    dom.resetAccentBtn.addEventListener('click', () => { dom.setAccentColor.value = '#d4af37'; });
+    dom.triggerLogoBtn.addEventListener('click', () => dom.logoFileInput.click());
+    dom.logoFileInput.addEventListener('change', handleLogoFile);
+    dom.clearLogoBtn.addEventListener('click', () => { dom.setLogoUrl.value = ''; updateLogoPreview(); });
+    dom.setLogoUrl.addEventListener('input', updateLogoPreview);
+    dom.saveSettingsBtn.addEventListener('click', saveSettings);
+
+    dom.downloadBackupBtn.addEventListener('click', downloadFullBackup);
+    dom.triggerRestoreBtn.addEventListener('click', () => dom.backupRestoreInput.click());
+    dom.backupRestoreInput.addEventListener('change', handleBackupRestore);
+
+    dom.resetConfirmPass.addEventListener('keydown', e => { if (e.key === 'Enter') executeResetFundraisers(); });
+    dom.closeResetModalBtn.addEventListener('click', closeResetModal);
+    dom.executeResetBtn.addEventListener('click', executeResetFundraisers);
+  }
+
+  function init() {
+    cacheDom();
+    bindEvents();
+    if (state.adminPass) {
+      dom.loginPass.value = state.adminPass;
+      doLogin();
+    }
+  }
+
+  return { init };
+})();
+
+document.addEventListener('DOMContentLoaded', AdminApp.init);
+</script>
+</body>
+</html>
