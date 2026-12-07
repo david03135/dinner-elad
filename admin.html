@@ -456,7 +456,8 @@ th {
   <div class="nav-tabs" id="navTabs">
     <button type="button" class="tab-btn active" data-tab="goalsTab">1. עדכון יעדים ופופ-אפ</button>
     <button type="button" class="tab-btn" data-tab="fundraisersTab">2. ניהול מתרימים (ייבוא / ייצוא / איפוס)</button>
-    <button type="button" class="tab-btn" data-tab="settingsTab">3. הגדרות, מיתוג וגיבוי</button>
+    <button type="button" class="tab-btn" data-tab="presentationTab">3. הקרנת מצגת / וידאו (Online & Offline)</button>
+    <button type="button" class="tab-btn" data-tab="settingsTab">4. הגדרות, מיתוג וגיבוי</button>
   </div>
 
   <div id="goalsTab" class="tab-panel active">
@@ -631,6 +632,82 @@ th {
     </div>
   </div>
 
+  <div id="presentationTab" class="tab-panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>מקור המצגת / הווידאו (Offline מקומי או Online בענן)</h2>
+
+        <div class="form-group">
+          <label>בחר מצב שידור</label>
+          <select id="mediaSourceType">
+            <option value="local">Offline — קובץ מקומי מהמחשב (0 תלות באינטרנט, מומלץ לאירוע)</option>
+            <option value="online">Online — העלאה לענן R2 או קישור וידאו ישיר</option>
+          </select>
+        </div>
+
+        <div id="localMediaBox" class="upload-zone" style="margin-bottom:14px;">
+          <p style="color:var(--gold-light); font-weight:700; margin-bottom:6px;">טעינת קובץ מצגת מקומי (MP4 / WebM)</p>
+          <p style="font-size:0.85rem; color:var(--muted); margin-bottom:12px;">
+            הקובץ נשמר ישירות בזיכרון הדפדפן במחשב זה (ללא העלאה לרשת) ומוקרן באיכות מקורית מלאה.
+          </p>
+          <input type="file" id="localMediaFileInput" accept="video/*" style="display:none;">
+          <button type="button" class="btn btn-gold" id="pickLocalMediaBtn">בחר קובץ וידאו מקומי מהמחשב</button>
+          <div id="localMediaFileStatus" style="margin-top:10px; font-size:0.9rem; color:var(--success); font-weight:700;"></div>
+        </div>
+
+        <div id="onlineMediaBox" class="upload-zone" style="display:none; margin-bottom:14px;">
+          <p style="color:var(--gold-light); font-weight:700; margin-bottom:6px;">העלאת וידאו לענן R2 או הדבקת קישור ישיר</p>
+          <p style="font-size:0.85rem; color:var(--muted); margin-bottom:12px;">
+            מתאים להפעלה מכל מחשב או טאבלט המחובר לאינטרנט.
+          </p>
+          <input type="file" id="onlineMediaFileInput" accept="video/*" style="display:none;">
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:12px;">
+            <button type="button" class="btn btn-gold" id="uploadOnlineMediaBtn">העלה קובץ וידאו לענן R2</button>
+          </div>
+          <input type="text" id="onlineMediaUrlInput" dir="ltr" placeholder="https://pub-....r2.dev/presentation.mp4" style="text-align:left;">
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="mediaAllowPopups" checked>
+          אפשר לפופ-אפים של התחייבויות חדשות לקפוץ מעל המצגת בזמן ההקרנה
+        </label>
+      </div>
+
+      <div class="card">
+        <h2>שלט רחוק להקרנה ושליטה בזמן אמת</h2>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+          <button type="button" class="btn btn-gold" style="flex:1; min-width:180px; font-size:1.05rem;" id="mediaShowBtn">הצג מצגת על המסך הראשי</button>
+          <button type="button" class="btn btn-danger-solid" style="flex:1; min-width:160px; font-size:1.05rem;" id="mediaHideBtn">סגור וחזור ללוח התורמים</button>
+        </div>
+
+        <div style="background:rgba(9,18,43,0.75); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:0.9rem; color:var(--gold-light); font-weight:700;">
+            <span id="mediaStateLabel">מצב: מוסתר</span>
+            <span id="mediaTimeLabel" dir="ltr">00:00 / 00:00</span>
+          </div>
+          <input type="range" id="mediaSeekSlider" min="0" max="100" value="0" step="0.5" style="width:100%; accent-color:var(--gold); cursor:pointer; margin-bottom:14px;">
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+            <button type="button" class="btn btn-outline btn-sm" id="mediaBack10Btn">⏪ אחורה 10 שנ׳</button>
+            <button type="button" class="btn btn-gold btn-sm" id="mediaPlayBtn">▶ נגן</button>
+            <button type="button" class="btn btn-outline btn-sm" id="mediaPauseBtn">⏸ השהה</button>
+            <button type="button" class="btn btn-outline btn-sm" id="mediaFwd10Btn">קדימה 10 שנ׳ ⏩</button>
+            <button type="button" class="btn btn-outline btn-sm" id="mediaRestartBtn">⏮ מהתחלה</button>
+          </div>
+        </div>
+
+        <div style="background:rgba(9,18,43,0.75); border:1px solid var(--border); border-radius:14px; padding:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+            <label style="margin:0; color:var(--gold-light); font-weight:700;">עוצמת שמע (Volume): <span id="mediaVolPct">100%</span></label>
+            <button type="button" class="btn btn-outline btn-sm" id="mediaMuteBtn">🔊 השתקה / ביטול השתקה</button>
+          </div>
+          <input type="range" id="mediaVolumeSlider" min="0" max="1" step="0.05" value="1" style="width:100%; accent-color:var(--gold); cursor:pointer; margin-top:10px;">
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="settingsTab" class="tab-panel">
     <div class="grid-2">
       <div class="card">
@@ -729,92 +806,92 @@ th {
 <script>
 const AdminApp = (() => {
   const API_URL = '/api';
-  const STORAGE_KEY = 'dinner_admin_pass';
-
-  const state = {
-    adminPass: sessionStorage.getItem(STORAGE_KEY) || '',
-    data: null,
-    pendingResetMode: 'zero_goals',
-    toastTimer: null
-  };
-
-  const dom = {};
-
-  function cacheDom() {
-    [
-      'loginBox', 'loginPass', 'loginSubmitBtn', 'loginErr', 'adminApp',
-      'liveSummaryBadge', 'navTabs', 'fastCodeInput', 'fastCodeStatus',
-      'searchFundraiserInput', 'pledgeSelect', 'pledgeMode', 'pledgeAmount',
-      'pledgeNote', 'pledgeTriggerPopup', 'submitPledgeBtn', 'popTitle',
-      'popAmount', 'popDuration', 'popNote', 'sendPopupBtn', 'tableSearchGoals',
-      'goalsTableBody', 'frFormTitle', 'frOrigCode', 'frCode', 'frName',
-      'saveFrBtn', 'frCancelBtn', 'csvHelpText', 'csvIncludeGoals',
-      'csvFileInput', 'triggerCsvBtn', 'exportCsvBtn', 'tableSearchFr',
-      'fundraisersTableBody', 'setTitle', 'setSubtitle', 'setGlobalGoal',
-      'setPrimaryColor', 'resetPrimaryBtn', 'setAccentColor', 'resetAccentBtn',
-      'logoFileInput', 'triggerLogoBtn', 'clearLogoBtn', 'setLogoUrl',
-      'openLogoUrlBtn', 'logoPreviewWrap', 'logoPreviewImg', 'logoPreviewStatus',
+      'logoPreviewWrap', 'logoPreviewImg', 'logoPreviewStatus',
       'saveSettingsBtn', 'downloadBackupBtn',
       'backupRestoreInput', 'triggerRestoreBtn', 'resetModal', 'resetModalTitle',
       'resetModalDesc', 'resetConfirmPass', 'resetModalErr', 'closeResetModalBtn',
-      'executeResetBtn', 'toast'
+      'executeResetBtn', 'toast',
+      'mediaSourceType', 'localMediaBox', 'onlineMediaBox', 'localMediaFileInput',
+      'pickLocalMediaBtn', 'localMediaFileStatus', 'onlineMediaFileInput',
+      'uploadOnlineMediaBtn', 'onlineMediaUrlInput', 'mediaAllowPopups',
+      'mediaShowBtn', 'mediaHideBtn', 'mediaStateLabel', 'mediaTimeLabel',
+      'mediaSeekSlider', 'mediaBack10Btn', 'mediaPlayBtn', 'mediaPauseBtn',
+      'mediaFwd10Btn', 'mediaRestartBtn', 'mediaVolPct', 'mediaMuteBtn',
+      'mediaVolumeSlider'
     ].forEach(id => {
       dom[id] = document.getElementById(id);
     });
   }
 
-  function escapeHtml(s) {
-    return String(s || '').replace(/[&<>"']/g, m => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[m]));
-  }
+  const IDB_NAME = 'DinnerOfflineMediaDB';
+  const IDB_STORE = 'mediaFiles';
+  const mediaChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('dinner_media_channel') : null;
+  let isSeekingSlider = false;
 
-  function sortByCode(list) {
-    return [...list].sort((a, b) =>
-      String(a.code).localeCompare(String(b.code), undefined, { numeric: true })
-    );
-  }
-
-  function findPledgerByCode(code) {
-    return (state.data?.pledgers || []).find(p => String(p.code) === String(code));
-  }
-
-  function showToast(msg) {
-    dom.toast.textContent = msg;
-    dom.toast.classList.add('show');
-    if (state.toastTimer) clearTimeout(state.toastTimer);
-    state.toastTimer = setTimeout(() => dom.toast.classList.remove('show'), 2800);
-  }
-
-  async function apiCall(payload) {
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, password: state.adminPass })
+  function openMediaDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
     });
-    const text = await res.text();
-    let json;
-    try {
-      json = JSON.parse(text);
-    } catch (e) {
-      throw new Error('השרת החזיר תגובה לא תקינה (נסה לרענן את הדף)');
-    }
-    if (!res.ok || json.status !== 'ok') {
-      throw new Error(json.message || 'שגיאת שרת');
-    }
-    return json;
   }
 
-  async function doLogin() {
-    state.adminPass = dom.loginPass.value;
+  async function saveLocalMediaBlob(blob) {
+    const db = await openMediaDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(blob, 'active_presentation');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  function formatSec(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function updateMediaSourceBoxes() {
+    const isOnline = dom.mediaSourceType.value === 'online';
+    dom.localMediaBox.style.display = isOnline ? 'none' : 'block';
+    dom.onlineMediaBox.style.display = isOnline ? 'block' : 'none';
+  }
+
+  async function sendMediaControl(patch) {
+    const current = state.data?.media || {};
+    const nextMedia = {
+      active: current.active || false,
+      sourceType: dom.mediaSourceType.value,
+      url: dom.onlineMediaUrlInput.value.trim(),
+      playing: current.playing || false,
+      volume: Number(dom.mediaVolumeSlider.value),
+      muted: current.muted || false,
+      allowPopupsOverVideo: dom.mediaAllowPopups.checked,
+      seekTo: null,
+      seekDelta: 0,
+      ...patch
+    };
+
+    if (mediaChannel) {
+      mediaChannel.postMessage({
+        type: 'media_control',
+        media: { ...nextMedia, commandId: Date.now() }
+      });
+    }
+
     try {
-      const res = await apiCall({ action: 'auth' });
-      sessionStorage.setItem(STORAGE_KEY, state.adminPass);
-      dom.loginBox.style.display = 'none';
-      dom.adminApp.style.display = 'flex';
+      const res = await apiCall({ action: 'control_media', media: nextMedia });
       applyData(res.data);
     } catch (e) {
-      dom.loginErr.textContent = e.message;
+      showToast(e.message);
     }
   }
 
@@ -827,6 +904,19 @@ const AdminApp = (() => {
     dom.setAccentColor.value = data.accentColor || '#d4af37';
     dom.setLogoUrl.value = data.logoUrl || '';
     updateLogoPreview();
+
+    if (data.media) {
+      dom.mediaSourceType.value = data.media.sourceType || 'local';
+      updateMediaSourceBoxes();
+      if (data.media.url) dom.onlineMediaUrlInput.value = data.media.url;
+      dom.mediaAllowPopups.checked = data.media.allowPopupsOverVideo !== false;
+      const vol = typeof data.media.volume === 'number' ? data.media.volume : 1;
+      dom.mediaVolumeSlider.value = String(vol);
+      dom.mediaVolPct.textContent = `${Math.round(vol * 100)}%`;
+      dom.mediaStateLabel.textContent = data.media.active
+        ? (data.media.playing ? 'מצב: מוקרן ומנגן כעת' : 'מצב: מוקרן (מושהה)')
+        : 'מצב: מוסתר';
+    }
 
     const list = data.pledgers || [];
     const total = list.reduce((s, p) => s + Number(p.pledged || 0), 0);
@@ -1480,14 +1570,113 @@ const AdminApp = (() => {
     dom.resetConfirmPass.addEventListener('keydown', e => { if (e.key === 'Enter') executeResetFundraisers(); });
     dom.closeResetModalBtn.addEventListener('click', closeResetModal);
     dom.executeResetBtn.addEventListener('click', executeResetFundraisers);
-  }
 
-  function init() {
-    cacheDom();
-    bindEvents();
-    if (state.adminPass) {
-      dom.loginPass.value = state.adminPass;
-      doLogin();
+    dom.mediaSourceType.addEventListener('change', () => {
+      updateMediaSourceBoxes();
+      sendMediaControl({ sourceType: dom.mediaSourceType.value });
+    });
+
+    dom.pickLocalMediaBtn.addEventListener('click', () => dom.localMediaFileInput.click());
+    dom.localMediaFileInput.addEventListener('change', async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        showToast('שומר קובץ מצגת בזיכרון המקומי...');
+        await saveLocalMediaBlob(file);
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+        dom.localMediaFileStatus.textContent = `נטען בהצלחה: ${file.name} (${sizeMb}MB) — מוכן להקרנה מיידית`;
+        if (mediaChannel) mediaChannel.postMessage({ type: 'local_file_updated' });
+        showToast('הקובץ נשמר מקומית ומוכן לשידור!');
+      } catch (err) {
+        alert('שגיאה בשמירת הקובץ המקומי: ' + err.message);
+      }
+    });
+
+    dom.uploadOnlineMediaBtn.addEventListener('click', () => dom.onlineMediaFileInput.click());
+    dom.onlineMediaFileInput.addEventListener('change', async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        showToast('מעלה קובץ וידאו לענן R2...');
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': file.type || 'video/mp4',
+            'X-Action': 'upload_media_binary',
+            'X-Admin-Password': state.adminPass,
+            'X-File-Name': encodeURIComponent(file.name)
+          },
+          body: file
+        });
+        const json = await res.json();
+        if (!res.ok || json.status !== 'ok') {
+          throw new Error(json.message || 'שגיאה בהעלאת הווידאו');
+        }
+        applyData(json.data);
+        showToast('הווידאו הועלה לענן R2 בהצלחה!');
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    dom.onlineMediaUrlInput.addEventListener('change', () => {
+      sendMediaControl({ sourceType: 'online', url: dom.onlineMediaUrlInput.value.trim() });
+    });
+
+    dom.mediaAllowPopups.addEventListener('change', () => {
+      sendMediaControl({ allowPopupsOverVideo: dom.mediaAllowPopups.checked });
+    });
+
+    dom.mediaShowBtn.addEventListener('click', () => {
+      sendMediaControl({ active: true, playing: true });
+      showToast('המצגת עלתה למסך הראשי!');
+    });
+
+    dom.mediaHideBtn.addEventListener('click', () => {
+      sendMediaControl({ active: false, playing: false });
+      showToast('המסך חזר ללוח התורמים');
+    });
+
+    dom.mediaPlayBtn.addEventListener('click', () => sendMediaControl({ active: true, playing: true }));
+    dom.mediaPauseBtn.addEventListener('click', () => sendMediaControl({ playing: false }));
+    dom.mediaBack10Btn.addEventListener('click', () => sendMediaControl({ seekDelta: -10 }));
+    dom.mediaFwd10Btn.addEventListener('click', () => sendMediaControl({ seekDelta: 10 }));
+    dom.mediaRestartBtn.addEventListener('click', () => sendMediaControl({ seekTo: 0, playing: true }));
+
+    dom.mediaVolumeSlider.addEventListener('input', () => {
+      const vol = Number(dom.mediaVolumeSlider.value);
+      dom.mediaVolPct.textContent = `${Math.round(vol * 100)}%`;
+    });
+    dom.mediaVolumeSlider.addEventListener('change', () => {
+      sendMediaControl({ volume: Number(dom.mediaVolumeSlider.value), muted: false });
+    });
+
+    dom.mediaMuteBtn.addEventListener('click', () => {
+      const nextMuted = !(state.data?.media?.muted);
+      sendMediaControl({ muted: nextMuted });
+      showToast(nextMuted ? 'השמע הושתק' : 'השמע הופעל');
+    });
+
+    dom.mediaSeekSlider.addEventListener('mousedown', () => { isSeekingSlider = true; });
+    dom.mediaSeekSlider.addEventListener('touchstart', () => { isSeekingSlider = true; });
+    dom.mediaSeekSlider.addEventListener('change', () => {
+      isSeekingSlider = false;
+      sendMediaControl({ seekTo: Number(dom.mediaSeekSlider.value) });
+    });
+
+    if (mediaChannel) {
+      mediaChannel.onmessage = ev => {
+        const msg = ev.data || {};
+        if (msg.type === 'video_telemetry') {
+          dom.mediaTimeLabel.textContent = `${formatSec(msg.currentTime)} / ${formatSec(msg.duration)}`;
+          if (!isSeekingSlider && msg.duration > 0) {
+            dom.mediaSeekSlider.max = String(msg.duration);
+            dom.mediaSeekSlider.value = String(msg.currentTime);
+          }
+        }
+      };
     }
   }
 

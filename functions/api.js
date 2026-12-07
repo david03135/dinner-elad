@@ -31,7 +31,18 @@ function getDefaultData() {
     autoGoal: false,
     autoPopupOnAdd: true,
     pledgers: [],
-    popup: getDefaultPopup()
+    popup: getDefaultPopup(),
+    media: {
+      active: false,
+      sourceType: 'local',
+      url: '',
+      playing: false,
+      volume: 1,
+      muted: false,
+      allowPopupsOverVideo: true,
+      seekTo: null,
+      commandId: 0
+    }
   };
 }
 
@@ -160,6 +171,62 @@ export async function onRequestPost({ request, env }) {
       await saveData(kv, data);
 
       return jsonResponse({ status: 'ok', logoUrl: fullUrl, size: putResult.size, data });
+    }
+
+    if (headerAction === 'upload_media_binary') {
+      if (headerPass !== adminPass) {
+        return errorResponse('סיסמת ניהול שגויה', 401);
+      }
+
+      const kv = env.DINNER_KV;
+      const bucket = env['dinner-assets'];
+      const publicBase = String(env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+
+      if (!kv) return errorResponse('חיבור מסד נתונים DINNER_KV חסר', 500);
+      if (!bucket) return errorResponse('חיבור אחסון R2 בשם dinner-assets חסר', 500);
+      if (!publicBase) return errorResponse('משתנה סביבה R2_PUBLIC_URL חסר', 500);
+      if (!request.body) return errorResponse('לא התקבל קובץ וידאו להעלאה', 400);
+
+      const rawName = decodeURIComponent(request.headers.get('x-file-name') || 'presentation.mp4');
+      const extMatch = rawName.toLowerCase().match(/\.([a-z0-9]+)$/);
+      const ext = extMatch ? extMatch[1] : 'mp4';
+      const allowedVideoExt = ['mp4', 'webm', 'mov', 'm4v'];
+
+      if (!allowedVideoExt.includes(ext)) {
+        return errorResponse('פורמט וידאו לא נתמך (מותרים: MP4, WEBM, MOV)', 400);
+      }
+
+      const mimeMap = {
+        mp4: 'video/mp4',
+        webm: 'video/webm',
+        mov: 'video/quicktime',
+        m4v: 'video/x-m4v'
+      };
+
+      const contentType = request.headers.get('content-type') || mimeMap[ext] || 'video/mp4';
+      const objectKey = `presentation.${ext}`;
+      const putResult = await bucket.put(objectKey, request.body, {
+        httpMetadata: {
+          contentType,
+          cacheControl: 'public, max-age=31536000'
+        }
+      });
+
+      if (!putResult || !putResult.size) {
+        return errorResponse('קובץ הווידאו שנשמר ב-R2 ריק', 500);
+      }
+
+      const data = await loadData(kv);
+      const fullUrl = `${publicBase}/${objectKey}?v=${Date.now()}`;
+      data.media = {
+        ...(data.media || getDefaultData().media),
+        sourceType: 'online',
+        url: fullUrl,
+        commandId: Date.now()
+      };
+      await saveData(kv, data);
+
+      return jsonResponse({ status: 'ok', mediaUrl: fullUrl, size: putResult.size, data });
     }
 
     const req = await request.json();
@@ -409,6 +476,18 @@ export async function onRequestPost({ request, env }) {
         req.note,
         req.duration || 8
       );
+      await saveData(kv, data);
+      return jsonResponse({ status: 'ok', data });
+    }
+
+    if (action === 'control_media') {
+      const currentMedia = { ...getDefaultData().media, ...(data.media || {}) };
+      const nextMedia = {
+        ...currentMedia,
+        ...(req.media || {}),
+        commandId: Date.now()
+      };
+      data.media = nextMedia;
       await saveData(kv, data);
       return jsonResponse({ status: 'ok', data });
     }

@@ -296,12 +296,22 @@ body {
   background: rgba(8, 15, 36, 0.9);
   border: 1px solid var(--gold-main);
   color: var(--gold-bright);
-  padding: 2px 12px;
+  padding: 4px 14px;
   border-radius: 999px;
-  font-size: clamp(0.8rem, 1.4vh, 1.1rem);
+  font-size: clamp(0.82rem, 1.45vh, 1.1rem);
   font-weight: 800;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  margin-top: 0.6vh;
+  text-align: center;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
+}
+
+.left-stat-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
 }
 
 /* Main Wall Arena */
@@ -743,7 +753,108 @@ body {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 101;
+  z-index: 130;
+}
+
+.popup-overlay {
+  z-index: 125;
+}
+
+/* Fullscreen Golden-Framed Presentation Overlay */
+.presentation-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(212, 175, 55, 0.16) 0%, rgba(5, 9, 20, 0.96) 75%),
+    #040812;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.2vh 2.2vw;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+.presentation-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.presentation-frame-outer {
+  position: relative;
+  padding: 4px;
+  background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold-main) 50%, var(--gold-deep) 100%);
+  border-radius: 16px;
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.92),
+    0 0 50px var(--glow-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 95.6vw;
+  max-height: 95.6vh;
+}
+
+.presentation-frame-inner {
+  position: relative;
+  background: #02050c;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 2px rgba(212, 175, 55, 0.25);
+}
+
+.presentation-frame-inner::before,
+.presentation-frame-inner::after {
+  content: "";
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-color: var(--gold-bright);
+  border-style: solid;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.presentation-frame-inner::before {
+  top: 8px;
+  right: 8px;
+  border-width: 3px 3px 0 0;
+}
+
+.presentation-frame-inner::after {
+  bottom: 8px;
+  left: 8px;
+  border-width: 0 0 3px 3px;
+}
+
+.presentation-video {
+  display: block;
+  max-width: 94.5vw;
+  max-height: 94.5vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: #000000;
+}
+
+.presentation-status-msg {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: rgba(6, 12, 28, 0.94);
+  color: var(--gold-bright);
+  padding: 24px;
+  text-align: center;
+  z-index: 5;
 }
 
 @media (max-width: 760px) {
@@ -769,6 +880,10 @@ body {
 <div class="studio-beams"></div>
 
 <div class="top-controls">
+  <button class="ctrl-btn" id="localVideoLoadBtn" title="טען קובץ מצגת מקומי (Offline)" aria-label="טען מצגת מקומית">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><polygon points="10 7 15 10 10 13 10 7" fill="currentColor" stroke="none"/></svg>
+  </button>
+  <input type="file" id="screenLocalVideoInput" accept="video/*" style="display:none;">
   <button class="ctrl-btn" id="scrollToggleBtn" aria-label="גלילה">
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
   </button>
@@ -813,17 +928,19 @@ body {
         <div class="progress-track">
           <div class="progress-fill" id="mainProgressBar"></div>
         </div>
-        <div class="hero-goal-pill">
-          <span id="percentDisplay">0%</span>
-          <span>• יעד:</span>
-          <span id="globalGoalDisplay">₪1,000,000</span>
-        </div>
       </div>
     </div>
 
-    <div class="side-stat-capsule">
-      <div class="side-stat-label">נשאר ליעד</div>
-      <div class="side-stat-value" id="remainingGoalDisplay">₪1,000,000</div>
+    <div class="left-stat-stack">
+      <div class="side-stat-capsule">
+        <div class="side-stat-label">נשאר ליעד</div>
+        <div class="side-stat-value" id="remainingGoalDisplay">₪1,000,000</div>
+      </div>
+      <div class="hero-goal-pill">
+        <span id="percentDisplay">0%</span>
+        <span>• יעד:</span>
+        <span id="globalGoalDisplay">₪1,000,000</span>
+      </div>
     </div>
   </section>
 
@@ -871,6 +988,19 @@ body {
 
 <canvas id="confettiCanvas"></canvas>
 
+<div class="presentation-overlay" id="presentationOverlay">
+  <div class="presentation-frame-outer" id="presentationFrameOuter">
+    <div class="presentation-frame-inner" id="presentationFrameInner">
+      <video id="presentationVideo" class="presentation-video" playsinline preload="auto"></video>
+      <div class="presentation-status-msg" id="presentationStatusMsg">
+        <div style="font-size:1.5rem; font-weight:900;">ממתין לקובץ מצגת מקומי במחשב זה</div>
+        <div style="font-size:1rem; color:var(--stone-cream); max-width:440px;">במצב Offline יש לטעון את קובץ הווידאו בדשבורד הניהול או בלחיצה על הכפתור למטה</div>
+        <button type="button" id="overlayPickLocalBtn" style="padding:10px 22px; border-radius:10px; border:1px solid var(--gold-main); background:linear-gradient(135deg, var(--gold-bright), var(--gold-main)); color:#0b132b; font-weight:800; font-family:inherit; font-size:1rem; cursor:pointer;">בחר קובץ מצגת מהמחשב</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="popup-overlay" id="popupOverlay">
   <div class="popup-brick-card" id="popupBrickCard">
     <div class="brick-corners"></div>
@@ -889,6 +1019,8 @@ const DisplayApp = (() => {
   const SCROLL_PAUSE_MS = 2600;
   const MIN_RIGHT_BRICKS = 12;
   const LAST_POPUP_STORAGE_KEY = 'dinner_last_shown_popup_id';
+  const IDB_NAME = 'DinnerOfflineMediaDB';
+  const IDB_STORE = 'mediaFiles';
 
   const state = {
     currentTotal: 0,
@@ -906,10 +1038,188 @@ const DisplayApp = (() => {
     confettiRafId: null,
     lastFrameTime: performance.now(),
     latestPledger: null,
+    localObjectUrl: '',
+    appliedMediaSrcKey: '',
+    lastMediaCommandId: 0,
+    allowPopupsOverVideo: true,
+    broadcastChannel: null,
     scroll: {
       right: { offset: 0, dir: 1, pauseUntil: performance.now() + SCROLL_PAUSE_MS },
       left: { offset: 0, dir: 1, pauseUntil: performance.now() + SCROLL_PAUSE_MS }
     }
+  };
+
+  const dom = {};
+
+  function cacheDom() {
+    [
+      'customBgLayer', 'localVideoLoadBtn', 'screenLocalVideoInput',
+      'scrollToggleBtn', 'soundToggleBtn', 'soundIconOn', 'soundIconOff',
+      'fullscreenBtn', 'totalPledgedDisplay', 'mainProgressBar', 'percentDisplay',
+      'globalGoalDisplay', 'rightWingViewport', 'rightWingTrack', 'leftWingViewport',
+      'leftWingTrack', 'rank1Name', 'rank1Amount', 'rank1Note', 'centerCampaignLogo',
+      'centerFallbackEmblem', 'eventTitle', 'eventSubtitle', 'pledgersCount',
+      'remainingGoalDisplay', 'latestPledgerCard', 'latestName', 'latestAmount', 'latestNote',
+      'presentationOverlay', 'presentationFrameOuter', 'presentationFrameInner',
+      'presentationVideo', 'presentationStatusMsg', 'overlayPickLocalBtn',
+      'confettiCanvas', 'popupOverlay', 'popupBrickCard', 'popupLogo',
+      'popupBadge', 'popupTitle', 'popupAmount', 'popupNote', 'customFontStyle'
+    ].forEach(id => {
+      dom[id] = document.getElementById(id);
+    });
+  }
+
+  function openMediaDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveLocalMediaBlob(blob) {
+    const db = await openMediaDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(blob, 'active_presentation');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function loadLocalMediaBlob() {
+    const db = await openMediaDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get('active_presentation');
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function fitVideoFrameToAspect() {
+    const v = dom.presentationVideo;
+    if (!v || !v.videoWidth || !v.videoHeight) return;
+    const vw = v.videoWidth;
+    const vh = v.videoHeight;
+    const maxW = window.innerWidth * 0.945;
+    const maxH = window.innerHeight * 0.945;
+    const scale = Math.min(maxW / vw, maxH / vh);
+    v.style.width = `${Math.round(vw * scale)}px`;
+    v.style.height = `${Math.round(vh * scale)}px`;
+  }
+
+  async function syncMediaState(media) {
+    if (!media || typeof media !== 'object') return;
+    state.allowPopupsOverVideo = media.allowPopupsOverVideo !== false;
+
+    const isActive = Boolean(media.active);
+    dom.presentationOverlay.classList.toggle('active', isActive);
+
+    if (!isActive) {
+      if (!dom.presentationVideo.paused) {
+        dom.presentationVideo.pause();
+      }
+      return;
+    }
+
+    const sourceType = media.sourceType || 'local';
+    const srcKey = sourceType === 'online' ? `online:${media.url || ''}` : 'local:indexeddb';
+
+    if (srcKey !== state.appliedMediaSrcKey) {
+      state.appliedMediaSrcKey = srcKey;
+      dom.presentationStatusMsg.style.display = 'none';
+
+      if (sourceType === 'online' && media.url) {
+        dom.presentationVideo.src = media.url;
+        dom.presentationVideo.load();
+      } else {
+        try {
+          const blob = await loadLocalMediaBlob();
+          if (blob) {
+            if (state.localObjectUrl) URL.revokeObjectURL(state.localObjectUrl);
+            state.localObjectUrl = URL.createObjectURL(blob);
+            dom.presentationVideo.src = state.localObjectUrl;
+            dom.presentationVideo.load();
+          } else {
+            dom.presentationVideo.removeAttribute('src');
+            dom.presentationStatusMsg.style.display = 'flex';
+          }
+        } catch (e) {
+          dom.presentationStatusMsg.style.display = 'flex';
+        }
+      }
+    }
+
+    const cmdId = Number(media.commandId) || 0;
+    const isNewCommand = cmdId > state.lastMediaCommandId;
+    if (isNewCommand) {
+      state.lastMediaCommandId = cmdId;
+    }
+
+    if (typeof media.volume === 'number') {
+      dom.presentationVideo.volume = Math.max(0, Math.min(1, media.volume));
+    }
+    dom.presentationVideo.muted = Boolean(media.muted) || !state.soundEnabled;
+
+    if (isNewCommand && media.seekTo !== null && media.seekTo !== undefined && !isNaN(Number(media.seekTo))) {
+      const targetTime = Math.max(0, Number(media.seekTo));
+      if (isFinite(dom.presentationVideo.duration)) {
+        dom.presentationVideo.currentTime = Math.min(dom.presentationVideo.duration, targetTime);
+      } else {
+        dom.presentationVideo.currentTime = targetTime;
+      }
+    }
+
+    if (isNewCommand && typeof media.seekDelta === 'number' && media.seekDelta !== 0) {
+      const nextTime = Math.max(0, (dom.presentationVideo.currentTime || 0) + media.seekDelta);
+      dom.presentationVideo.currentTime = isFinite(dom.presentationVideo.duration)
+        ? Math.min(dom.presentationVideo.duration, nextTime)
+        : nextTime;
+    }
+
+    if (media.playing) {
+      if (dom.presentationVideo.paused && dom.presentationVideo.src) {
+        dom.presentationVideo.play().catch(() => {
+          dom.presentationVideo.muted = true;
+          dom.presentationVideo.play().catch(() => {});
+        });
+      }
+    } else if (!dom.presentationVideo.paused) {
+      dom.presentationVideo.pause();
+    }
+  }
+
+  function broadcastPlaybackTelemetry() {
+    if (!state.broadcastChannel || !dom.presentationVideo) return;
+    state.broadcastChannel.postMessage({
+      type: 'video_telemetry',
+      currentTime: dom.presentationVideo.currentTime || 0,
+      duration: isFinite(dom.presentationVideo.duration) ? dom.presentationVideo.duration : 0,
+      paused: dom.presentationVideo.paused
+    });
+  }
+
+  function updateResponsiveLayout() {
+    const w = window.innerWidth;
+    const h = Math.max(1, window.innerHeight);
+    const ratio = w / h;
+    let cols = 2;
+    if (ratio >= 2.15 && w >= 1200) {
+      cols = 3;
+    } else if (ratio < 1.15 || w < 980) {
+      cols = 1;
+    }
+    document.documentElement.style.setProperty('--wing-cols', String(cols));
+    resizeConfettiCanvas();
+    fitVideoFrameToAspect();
+  }
   };
 
   const dom = {};
@@ -1296,6 +1606,7 @@ const DisplayApp = (() => {
 
   function renderState(data) {
     applyBranding(data);
+    syncMediaState(data.media);
     dom.eventTitle.textContent = data.title || 'קרן הבניין • והראנו בבנינו';
     dom.eventSubtitle.textContent = data.subtitle || '';
 
@@ -1363,7 +1674,8 @@ const DisplayApp = (() => {
         state.lastPopupId = incomingId;
         localStorage.setItem(LAST_POPUP_STORAGE_KEY, String(incomingId));
         const ageSec = Math.abs(Math.floor(Date.now() / 1000) - (Number(data.popup.timestamp) || 0));
-        if (ageSec < 120) {
+        const videoBlockingPopup = dom.presentationOverlay.classList.contains('active') && !state.allowPopupsOverVideo;
+        if (ageSec < 120 && !videoBlockingPopup) {
           showPopup(data.popup);
         }
       }
@@ -1379,6 +1691,42 @@ const DisplayApp = (() => {
   }
 
   function bindEvents() {
+    dom.localVideoLoadBtn.addEventListener('click', () => dom.screenLocalVideoInput.click());
+    dom.overlayPickLocalBtn.addEventListener('click', () => dom.screenLocalVideoInput.click());
+
+    dom.screenLocalVideoInput.addEventListener('change', async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      await saveLocalMediaBlob(file);
+      state.appliedMediaSrcKey = '';
+      dom.presentationStatusMsg.style.display = 'none';
+      if (state.localObjectUrl) URL.revokeObjectURL(state.localObjectUrl);
+      state.localObjectUrl = URL.createObjectURL(file);
+      dom.presentationVideo.src = state.localObjectUrl;
+      dom.presentationVideo.load();
+    });
+
+    dom.presentationVideo.addEventListener('loadedmetadata', fitVideoFrameToAspect);
+    dom.presentationVideo.addEventListener('timeupdate', broadcastPlaybackTelemetry);
+    dom.presentationVideo.addEventListener('play', broadcastPlaybackTelemetry);
+    dom.presentationVideo.addEventListener('pause', broadcastPlaybackTelemetry);
+
+    if ('BroadcastChannel' in window) {
+      state.broadcastChannel = new BroadcastChannel('dinner_media_channel');
+      state.broadcastChannel.onmessage = ev => {
+        const msg = ev.data || {};
+        if (msg.type === 'local_file_updated') {
+          state.appliedMediaSrcKey = '';
+          if (dom.presentationOverlay.classList.contains('active')) {
+            syncMediaState({ active: true, sourceType: 'local', playing: false });
+          }
+        } else if (msg.type === 'media_control' && msg.media) {
+          syncMediaState(msg.media);
+        }
+      };
+    }
+
     dom.scrollToggleBtn.addEventListener('click', () => {
       state.autoScrollEnabled = !state.autoScrollEnabled;
       dom.scrollToggleBtn.classList.toggle('is-off', !state.autoScrollEnabled);
