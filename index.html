@@ -780,11 +780,12 @@ const DisplayApp = (() => {
   const POLL_INTERVAL_MS = 2500;
   const SCROLL_PAUSE_MS = 2600;
   const MIN_RIGHT_BRICKS = 12;
+  const LAST_POPUP_STORAGE_KEY = 'dinner_last_shown_popup_id';
 
   const state = {
     currentTotal: 0,
     currentRemaining: 1000000,
-    lastPopupId: null,
+    lastPopupId: Number(localStorage.getItem(LAST_POPUP_STORAGE_KEY)) || 0,
     popupTimeout: null,
     soundEnabled: true,
     autoScrollEnabled: true,
@@ -929,7 +930,6 @@ const DisplayApp = (() => {
       state.appliedLogoUrl = logoUrl;
       if (logoUrl) {
         dom.centerCampaignLogo.onerror = () => {
-          console.error('Logo failed to load:', logoUrl);
           dom.centerCampaignLogo.style.display = 'none';
           dom.centerFallbackEmblem.style.display = 'block';
         };
@@ -937,13 +937,14 @@ const DisplayApp = (() => {
           dom.centerCampaignLogo.style.display = 'block';
           dom.centerFallbackEmblem.style.display = 'none';
         };
+        dom.centerCampaignLogo.src = logoUrl;
+
         dom.popupLogo.onerror = () => {
           dom.popupLogo.style.display = 'none';
         };
         dom.popupLogo.onload = () => {
           dom.popupLogo.style.display = 'block';
         };
-        dom.centerCampaignLogo.src = logoUrl;
         dom.popupLogo.src = logoUrl;
       } else {
         dom.centerCampaignLogo.removeAttribute('src');
@@ -1152,12 +1153,12 @@ const DisplayApp = (() => {
     }
 
     if (data.popup && data.popup.id && data.popup.title) {
-      if (state.lastPopupId === null) {
-        state.lastPopupId = data.popup.id;
-      } else if (data.popup.id !== state.lastPopupId) {
-        state.lastPopupId = data.popup.id;
-        const ageSec = Math.floor(Date.now() / 1000) - (data.popup.timestamp || 0);
-        if (ageSec < 25) {
+      const incomingId = Number(data.popup.id);
+      if (incomingId > state.lastPopupId) {
+        state.lastPopupId = incomingId;
+        localStorage.setItem(LAST_POPUP_STORAGE_KEY, String(incomingId));
+        const ageSec = Math.abs(Math.floor(Date.now() / 1000) - (Number(data.popup.timestamp) || 0));
+        if (ageSec < 120) {
           showPopup(data.popup);
         }
       }
@@ -1220,6 +1221,7 @@ const DisplayApp = (() => {
 })();
 
 document.addEventListener('DOMContentLoaded', DisplayApp.init);
+
 </script>
 </body>
 </html>
