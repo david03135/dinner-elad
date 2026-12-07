@@ -309,7 +309,7 @@ body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) clamp(290px, 24vw, 540px) minmax(0, 1.45fr);
+  grid-template-columns: minmax(0, 1.38fr) clamp(340px, 27vw, 640px) minmax(0, 1.38fr);
   gap: 1.2vw;
   align-items: stretch;
   overflow: hidden;
@@ -565,37 +565,37 @@ body {
 /* Raised Logo Stage */
 .center-logo-stage {
   flex: 1;
-  min-height: 130px;
+  min-height: 150px;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   position: relative;
-  padding: 0.2vh 0.4vw 1.2vh;
-  overflow: hidden;
+  padding: 0.2vh 0.2vw;
+  overflow: visible;
 }
 
 .logo-radial-halo {
   position: absolute;
-  width: 82%;
-  height: 82%;
-  background: radial-gradient(circle, rgba(212, 175, 55, 0.24) 0%, rgba(255, 255, 255, 0.05) 45%, transparent 72%);
+  width: 96%;
+  height: 96%;
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.28) 0%, rgba(255, 255, 255, 0.06) 48%, transparent 74%);
   pointer-events: none;
 }
 
 .center-campaign-logo {
   width: auto;
   height: auto;
-  max-width: 92%;
-  max-height: 36vh;
-  min-width: 110px;
-  min-height: 75px;
+  max-width: 98%;
+  max-height: 54vh;
+  min-width: 160px;
+  min-height: 120px;
   object-fit: contain;
   position: relative;
   z-index: 2;
-  transform: translateY(-0.6vh);
-  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.85));
+  transform: translateY(-0.3vh);
+  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.9));
   display: none;
 }
 
