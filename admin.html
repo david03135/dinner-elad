@@ -866,6 +866,10 @@ const AdminApp = (() => {
     pendingResetMode: 'zero_goals',
     toastTimer: null,
     isSeekingSlider: false,
+    mediaPosition: 0,
+    mediaDuration: 0,
+    lastTelemetryAt: 0,
+    serverTimeOffsetMs: 0,
     mediaChannel: ('BroadcastChannel' in window) ? new BroadcastChannel('dinner_media_channel') : null
   };
 
@@ -994,7 +998,23 @@ const AdminApp = (() => {
     if (!res.ok || json.status !== 'ok') {
       throw new Error(json.message || `שגיאת התחברות (${res.status})`);
     }
+    if (json.serverTime) {
+      state.serverTimeOffsetMs = json.serverTime - Date.now();
+    }
     return json;
+  }
+
+  function getEstimatedMediaPosition() {
+    if (Date.now() - state.lastTelemetryAt < 2500) {
+      return Math.max(0, state.mediaPosition);
+    }
+    const media = state.data?.media;
+    if (!media) return 0;
+    const basePos = Math.max(0, Number(media.position) || 0);
+    if (!media.playing) return basePos;
+    const serverNow = Date.now() + state.serverTimeOffsetMs;
+    const elapsed = Math.max(0, (serverNow - (Number(media.updatedAt) || serverNow)) / 1000);
+    return basePos + elapsed;
   }
 
   async function doLogin() {
@@ -1050,6 +1070,14 @@ const AdminApp = (() => {
       ? (media.playing ? 'מצב: מוקרן כעת על המסך הראשי (מתנגן)' : 'מצב: מוקרן על המסך הראשי (מושהה)')
       : 'מצב: מוסתר';
 
+    if (Date.now() - state.lastTelemetryAt >= 2500) {
+      state.mediaPosition = Number(media.position) || 0;
+      if (!state.isSeekingSlider && state.mediaDuration > 0) {
+        dom.mediaSeekSlider.value = Math.min(state.mediaDuration, state.mediaPosition);
+      }
+      dom.mediaTimeLabel.textContent = `${formatSeconds(state.mediaPosition)} / ${formatSeconds(state.mediaDuration)}`;
+    }
+
     const list = data.pledgers || [];
     const total = list.reduce((s, p) => s + Number(p.pledged || 0), 0);
     const activeCount = list.filter(p => Number(p.pledged || 0) > 0).length;
@@ -1074,19 +1102,28 @@ const AdminApp = (() => {
 
   async function sendMediaControl(partialMedia, toastText) {
     const current = state.data?.media || {};
+    const currentPos = getEstimatedMediaPosition();
+    const resolvedPos = partialMedia.position !== undefined
+      ? Math.max(0, Number(partialMedia.position) || 0)
+      : currentPos;
+    const nowServerMs = Date.now() + state.serverTimeOffsetMs;
+
     const merged = {
       active: Boolean(current.active),
       sourceType: dom.mediaSourceType.value,
       targetMode: dom.mediaTargetMode.value,
       url: dom.mediaSourceType.value === 'online' ? dom.onlineMediaUrlInput.value.trim() : '',
       playing: Boolean(current.playing),
+      position: Math.round(resolvedPos * 100) / 100,
+      updatedAt: nowServerMs,
       volume: Number(dom.mediaVolumeSlider.value),
       muted: Boolean(current.muted),
       allowPopupsOverVideo: dom.mediaAllowPopups.checked,
-      seekTo: null,
+      commandId: nowServerMs,
       ...partialMedia
     };
 
+    state.mediaPosition = merged.position;
     sendLocalBroadcast({ type: 'media_command', media: merged });
 
     try {
@@ -1807,7 +1844,7 @@ const AdminApp = (() => {
     });
 
     dom.mediaShowBtn.addEventListener('click', () => {
-      sendMediaControl({ active: true, playing: true }, 'המצגת הועלתה למסך הראשי!');
+      sendMediaControl({ active: true, playing: true }, 'המצגת הועלתה למסך!');
     });
     dom.mediaHideBtn.addEventListener('click', () => {
       sendMediaControl({ active: false, playing: false }, 'חזרה ללוח התורמים המרכזי');
@@ -1816,19 +1853,22 @@ const AdminApp = (() => {
       sendMediaControl({ active: true, playing: true });
     });
     dom.mediaPauseBtn.addEventListener('click', () => {
-      sendMediaControl({ playing: false });
+      sendMediaControl({ playing: false, position: getEstimatedMediaPosition() }, 'הווידאו הושהה בכל המסכים');
     });
     dom.mediaBack10Btn.addEventListener('click', () => {
-      sendLocalBroadcast({ type: 'seek_relative', delta: -10 });
-      sendMediaControl({ seekDelta: -10 });
+      const target = Math.max(0, getEstimatedMediaPosition() - 10);
+      sendLocalBroadcast({ type: 'seek_absolute', time: target });
+      sendMediaControl({ position: target });
     });
     dom.mediaFwd10Btn.addEventListener('click', () => {
-      sendLocalBroadcast({ type: 'seek_relative', delta: 10 });
-      sendMediaControl({ seekDelta: 10 });
+      const maxDur = state.mediaDuration > 0 ? state.mediaDuration : Infinity;
+      const target = Math.min(maxDur, getEstimatedMediaPosition() + 10);
+      sendLocalBroadcast({ type: 'seek_absolute', time: target });
+      sendMediaControl({ position: target });
     });
     dom.mediaRestartBtn.addEventListener('click', () => {
       sendLocalBroadcast({ type: 'seek_absolute', time: 0 });
-      sendMediaControl({ seekTo: 0 });
+      sendMediaControl({ position: 0 });
     });
     dom.mediaVolumeSlider.addEventListener('input', () => {
       const v = Number(dom.mediaVolumeSlider.value);
@@ -1851,14 +1891,17 @@ const AdminApp = (() => {
       const targetTime = Number(dom.mediaSeekSlider.value);
       state.isSeekingSlider = false;
       sendLocalBroadcast({ type: 'seek_absolute', time: targetTime });
-      sendMediaControl({ seekTo: targetTime });
+      sendMediaControl({ position: targetTime });
     });
 
     if (state.mediaChannel) {
       state.mediaChannel.onmessage = e => {
         if (e.data && e.data.type === 'playback_telemetry') {
           const { currentTime, duration, paused } = e.data;
+          state.mediaPosition = Number(currentTime) || 0;
+          state.lastTelemetryAt = Date.now();
           if (duration > 0) {
+            state.mediaDuration = duration;
             dom.mediaSeekSlider.max = duration;
             if (!state.isSeekingSlider) {
               dom.mediaSeekSlider.value = currentTime;
@@ -1871,6 +1914,16 @@ const AdminApp = (() => {
         }
       };
     }
+
+    setInterval(() => {
+      if (state.data?.media?.active && state.data?.media?.playing && Date.now() - state.lastTelemetryAt >= 2500) {
+        const est = getEstimatedMediaPosition();
+        if (!state.isSeekingSlider && state.mediaDuration > 0) {
+          dom.mediaSeekSlider.value = Math.min(state.mediaDuration, est);
+        }
+        dom.mediaTimeLabel.textContent = `${formatSeconds(est)} / ${formatSeconds(state.mediaDuration)}`;
+      }
+    }, 500);
 
     dom.resetPrimaryBtn.addEventListener('click', () => { dom.setPrimaryColor.value = '#0d1936'; });
     dom.resetAccentBtn.addEventListener('click', () => { dom.setAccentColor.value = '#d4af37'; });

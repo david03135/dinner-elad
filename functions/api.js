@@ -38,17 +38,18 @@ function getDefaultData() {
       targetMode: 'main_only',
       url: '',
       playing: false,
+      position: 0,
+      updatedAt: 0,
       volume: 1,
       muted: false,
       allowPopupsOverVideo: true,
-      seekTo: null,
       commandId: 0
     }
   };
 }
 
 function jsonResponse(payload, status = 200) {
-  return new Response(JSON.stringify(payload), {
+  return new Response(JSON.stringify({ ...payload, serverTime: Date.now() }), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
@@ -61,19 +62,68 @@ function errorResponse(message, status = 400) {
   return jsonResponse({ status: 'error', message }, status);
 }
 
-async function loadData(kv) {
+async function loadData(env) {
   const defaults = getDefaultData();
-  if (!kv) return defaults;
-  const raw = await kv.get('campaign_state', { type: 'json' });
-  if (!raw || typeof raw !== 'object') {
-    await kv.put('campaign_state', JSON.stringify(defaults));
-    return defaults;
+  const bucket = env['dinner-assets'];
+  const kv = env.DINNER_KV;
+
+  if (bucket) {
+    try {
+      const obj = await bucket.get('campaign_state.json');
+      if (obj) {
+        const parsed = await obj.json();
+        if (parsed && typeof parsed === 'object') {
+          return {
+            ...defaults,
+            ...parsed,
+            media: { ...defaults.media, ...(parsed.media || {}) }
+          };
+        }
+      }
+    } catch (e) {}
   }
-  return { ...defaults, ...raw };
+
+  if (kv) {
+    const raw = await kv.get('campaign_state', { type: 'json' });
+    if (raw && typeof raw === 'object') {
+      const merged = {
+        ...defaults,
+        ...raw,
+        media: { ...defaults.media, ...(raw.media || {}) }
+      };
+      if (bucket) {
+        await bucket.put('campaign_state.json', JSON.stringify(merged), {
+          httpMetadata: { contentType: 'application/json; charset=utf-8' }
+        }).catch(() => {});
+      }
+      return merged;
+    }
+  }
+
+  await saveData(env, defaults);
+  return defaults;
 }
 
-async function saveData(kv, data) {
-  await kv.put('campaign_state', JSON.stringify(data));
+async function saveData(env, data) {
+  const serialized = JSON.stringify(data);
+  const bucket = env['dinner-assets'];
+  const kv = env.DINNER_KV;
+  const tasks = [];
+
+  if (bucket) {
+    tasks.push(
+      bucket.put('campaign_state.json', serialized, {
+        httpMetadata: { contentType: 'application/json; charset=utf-8' }
+      })
+    );
+  }
+  if (kv) {
+    tasks.push(kv.put('campaign_state', serialized));
+  }
+
+  if (tasks.length > 0) {
+    await Promise.all(tasks);
+  }
 }
 
 function buildPopup(type, title, amount, note, duration = 7) {
@@ -102,7 +152,7 @@ export async function onRequestOptions() {
 
 export async function onRequestGet({ env }) {
   try {
-    const data = await loadData(env.DINNER_KV);
+    const data = await loadData(env);
     return jsonResponse({ status: 'ok', data });
   } catch (err) {
     return errorResponse('שגיאה בקריאת נתונים מהשרת: ' + err.message, 500);
@@ -166,10 +216,10 @@ export async function onRequestPost({ request, env }) {
         return errorResponse('הקובץ שנשמר ב-R2 ריק (0 בתים)', 500);
       }
 
-      const data = await loadData(kv);
+      const data = await loadData(env);
       const fullUrl = `${publicBase}/${objectKey}?v=${Date.now()}`;
       data.logoUrl = fullUrl;
-      await saveData(kv, data);
+      await saveData(env, data);
 
       return jsonResponse({ status: 'ok', logoUrl: fullUrl, size: putResult.size, data });
     }
@@ -217,15 +267,17 @@ export async function onRequestPost({ request, env }) {
         return errorResponse('קובץ הווידאו שנשמר ב-R2 ריק', 500);
       }
 
-      const data = await loadData(kv);
+      const data = await loadData(env);
       const fullUrl = `${publicBase}/${objectKey}?v=${Date.now()}`;
       data.media = {
         ...(data.media || getDefaultData().media),
         sourceType: 'online',
         url: fullUrl,
+        position: 0,
+        updatedAt: Date.now(),
         commandId: Date.now()
       };
-      await saveData(kv, data);
+      await saveData(env, data);
 
       return jsonResponse({ status: 'ok', mediaUrl: fullUrl, size: putResult.size, data });
     }
@@ -246,12 +298,12 @@ export async function onRequestPost({ request, env }) {
     }
 
     const kv = env.DINNER_KV;
-    if (!kv) {
-      return errorResponse('חיבור מסד נתונים DINNER_KV חסר בהגדרות הפרויקט', 500);
+    if (!kv && !env['dinner-assets']) {
+      return errorResponse('חיבור מסד נתונים DINNER_KV או R2 חסר בהגדרות הפרויקט', 500);
     }
 
     const action = String(req.action || '');
-    const data = await loadData(kv);
+    const data = await loadData(env);
 
     if (action === 'auth') {
       return jsonResponse({ status: 'ok', data });
@@ -282,7 +334,7 @@ export async function onRequestPost({ request, env }) {
         data.accentColor = req.accentColor;
       }
 
-      await saveData(kv, data);
+      await saveData(env, data);
       return jsonResponse({ status: 'ok', data });
     }
 
@@ -292,7 +344,7 @@ export async function onRequestPost({ request, env }) {
         return errorResponse('קובץ הגיבוי אינו תקין', 400);
       }
       const merged = { ...getDefaultData(), ...backup };
-      await saveData(kv, merged);
+      await saveData(env, merged);
       return jsonResponse({ status: 'ok', data: merged });
     }
 
@@ -313,7 +365,7 @@ export async function onRequestPost({ request, env }) {
         }));
       }
       data.popup = getDefaultPopup();
-      await saveData(kv, data);
+      await saveData(env, data);
       return jsonResponse({ status: 'ok', data });
     }
 
@@ -355,7 +407,7 @@ export async function onRequestPost({ request, env }) {
         });
       }
 
-      await saveData(kv, data);
+      await saveData(env, data);
       return jsonResponse({ status: 'ok', data });
     }
 
@@ -404,7 +456,7 @@ export async function onRequestPost({ request, env }) {
         }
       });
 
-      await saveData(kv, data);
+      await saveData(env, data);
       const goalSuffix = includeGoals ? ' (כולל יעדים)' : '';
       return jsonResponse({
         status: 'ok',
@@ -467,14 +519,14 @@ export async function onRequestPost({ request, env }) {
         return errorResponse('המתרים לא נמצא', 404);
       }
 
-      await saveData(kv, data);
+      await saveData(env, data);
       return jsonResponse({ status: 'ok', data });
     }
 
     if (action === 'delete_pledger') {
       const code = String(req.code || '').trim();
       data.pledgers = data.pledgers.filter(item => String(item.code) !== code);
-      await saveData(kv, data);
+      await saveData(env, data);
       return jsonResponse({ status: 'ok', data });
     }
 
@@ -486,19 +538,39 @@ export async function onRequestPost({ request, env }) {
         req.note,
         req.duration || 8
       );
-      await saveData(kv, data);
+      await saveData(env, data);
       return jsonResponse({ status: 'ok', data });
     }
 
     if (action === 'control_media') {
+      const nowMs = Date.now();
       const currentMedia = { ...getDefaultData().media, ...(data.media || {}) };
+      const incoming = req.media || {};
+
+      let resolvedPos = Number(currentMedia.position) || 0;
+      if (currentMedia.playing && currentMedia.updatedAt) {
+        resolvedPos += Math.max(0, (nowMs - Number(currentMedia.updatedAt)) / 1000);
+      }
+      if (typeof incoming.position === 'number' && !isNaN(incoming.position)) {
+        resolvedPos = Math.max(0, incoming.position);
+      }
+
       const nextMedia = {
-        ...currentMedia,
-        ...(req.media || {}),
-        commandId: Date.now()
+        active: incoming.active !== undefined ? Boolean(incoming.active) : Boolean(currentMedia.active),
+        sourceType: incoming.sourceType || currentMedia.sourceType || 'local',
+        targetMode: incoming.targetMode || currentMedia.targetMode || 'main_only',
+        url: incoming.url !== undefined ? String(incoming.url).trim() : (currentMedia.url || ''),
+        playing: incoming.playing !== undefined ? Boolean(incoming.playing) : Boolean(currentMedia.playing),
+        position: Math.round(resolvedPos * 100) / 100,
+        updatedAt: nowMs,
+        volume: incoming.volume !== undefined ? Math.max(0, Math.min(1, Number(incoming.volume))) : (Number(currentMedia.volume) ?? 1),
+        muted: incoming.muted !== undefined ? Boolean(incoming.muted) : Boolean(currentMedia.muted),
+        allowPopupsOverVideo: incoming.allowPopupsOverVideo !== undefined ? Boolean(incoming.allowPopupsOverVideo) : (currentMedia.allowPopupsOverVideo !== false),
+        commandId: nowMs
       };
+
       data.media = nextMedia;
-      await saveData(kv, data);
+      await saveData(env, data);
       return jsonResponse({ status: 'ok', data });
     }
 

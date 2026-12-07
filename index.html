@@ -966,7 +966,7 @@ body {
 <script>
 const DisplayApp = (() => {
   const API_URL = '/api';
-  const POLL_INTERVAL_MS = 2500;
+  const POLL_INTERVAL_MS = 1200;
   const SCROLL_PAUSE_MS = 2600;
   const POPUP_STORAGE_KEY = 'dinner_last_shown_popup_id';
   const MAIN_SCREEN_FLAG_KEY = 'dinner_is_main_screen';
@@ -995,6 +995,8 @@ const DisplayApp = (() => {
     wingCols: 2,
     latestDonorSnapshot: null,
     lastMediaCommandId: 0,
+    lastAppliedMedia: null,
+    serverTimeOffsetMs: 0,
     localObjectUrl: null,
     localFileUpdatedAt: 0,
     appliedOnlineMediaUrl: '',
@@ -1116,8 +1118,20 @@ const DisplayApp = (() => {
     });
   }
 
+  function getExpectedVideoTime(media) {
+    const serverNowMs = Date.now() + state.serverTimeOffsetMs;
+    const basePos = Math.max(0, Number(media.position) || 0);
+    if (!media.playing) {
+      return basePos;
+    }
+    const updatedAt = Number(media.updatedAt) || serverNowMs;
+    const elapsed = Math.max(0, (serverNowMs - updatedAt) / 1000);
+    return basePos + elapsed;
+  }
+
   async function applyMediaState(media, isDirectBroadcast = false) {
     if (!media) return;
+    state.lastAppliedMedia = media;
     const vid = dom.presentationVideo;
     const targetMode = media.targetMode || 'main_only';
     const shouldShowOnThisScreen = Boolean(media.active) && (
@@ -1158,22 +1172,30 @@ const DisplayApp = (() => {
       vid.muted = wantMuted;
     }
 
-    if (isNewCmd) {
-      if (typeof media.seekTo === 'number' && !isNaN(media.seekTo)) {
-        if (Math.abs((vid.currentTime || 0) - media.seekTo) > 0.35) {
-          vid.currentTime = Math.max(0, media.seekTo);
+    const expectedTime = getExpectedVideoTime(media);
+
+    if (!media.playing) {
+      if (!vid.paused) {
+        vid.pause();
+      }
+      if (vid.readyState >= 1) {
+        const clamped = isFinite(vid.duration) ? Math.min(vid.duration, expectedTime) : expectedTime;
+        if (Math.abs((vid.currentTime || 0) - clamped) > 0.45) {
+          vid.currentTime = clamped;
         }
-      } else if (typeof media.seekDelta === 'number' && !isNaN(media.seekDelta)) {
-        const dur = vid.duration || Infinity;
-        vid.currentTime = Math.max(0, Math.min(dur, (vid.currentTime || 0) + media.seekDelta));
+      }
+      return;
+    }
+
+    if (vid.readyState >= 1) {
+      const clamped = isFinite(vid.duration) ? Math.min(vid.duration, expectedTime) : expectedTime;
+      const drift = Math.abs((vid.currentTime || 0) - clamped);
+      if ((isNewCmd && drift > 0.45) || drift > 1.8) {
+        vid.currentTime = clamped;
       }
     }
 
-    if (media.playing) {
-      playVideoSmoothly(vid);
-    } else if (!vid.paused) {
-      vid.pause();
-    }
+    playVideoSmoothly(vid);
   }
 
   function hexToRgb(hex) {
@@ -1633,7 +1655,8 @@ const DisplayApp = (() => {
           localStorage.setItem(POPUP_STORAGE_KEY, String(incomingId));
         } catch (err) {}
 
-        const ageSec = Math.floor(Date.now() / 1000) - (data.popup.timestamp || 0);
+        const serverNowSec = Math.floor((Date.now() + state.serverTimeOffsetMs) / 1000);
+        const ageSec = serverNowSec - (data.popup.timestamp || 0);
         if (ageSec < 120 && !mediaBlocksPopup) {
           showPopup(data.popup);
         }
@@ -1671,7 +1694,18 @@ const DisplayApp = (() => {
 
     dom.fullscreenBtn.addEventListener('click', toggleFullScreen);
 
-    dom.presentationVideo.addEventListener('loadedmetadata', fitVideoFrameToAspect);
+    dom.presentationVideo.addEventListener('loadedmetadata', () => {
+      fitVideoFrameToAspect();
+      if (state.lastAppliedMedia && state.lastAppliedMedia.active) {
+        const expectedTime = getExpectedVideoTime(state.lastAppliedMedia);
+        const clamped = isFinite(dom.presentationVideo.duration)
+          ? Math.min(dom.presentationVideo.duration, expectedTime)
+          : expectedTime;
+        if (clamped > 0.3) {
+          dom.presentationVideo.currentTime = clamped;
+        }
+      }
+    });
     dom.presentationVideo.addEventListener('timeupdate', () => {
       if (state.mediaChannel && dom.mediaStageOverlay.classList.contains('active')) {
         state.mediaChannel.postMessage({
@@ -1721,8 +1755,13 @@ const DisplayApp = (() => {
 
   async function pollServer() {
     try {
-      const res = await fetch(`${API_URL}?t=${Date.now()}`, { cache: 'no-store' });
+      const reqStart = Date.now();
+      const res = await fetch(`${API_URL}?t=${reqStart}`, { cache: 'no-store' });
       const json = await res.json();
+      if (json.serverTime) {
+        const rttHalf = Math.round((Date.now() - reqStart) / 2);
+        state.serverTimeOffsetMs = (json.serverTime + rttHalf) - Date.now();
+      }
       if (json.status === 'ok' && json.data) {
         renderState(json.data);
       }
