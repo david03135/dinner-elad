@@ -1250,24 +1250,75 @@ const AdminApp = (() => {
     URL.revokeObjectURL(url);
   }
 
+  function optimizeHighResLogo(file) {
+    return new Promise((resolve, reject) => {
+      if (file.type === 'image/svg+xml' || file.size <= 1.2 * 1024 * 1024) {
+        resolve({ blob: file, name: file.name || 'logo.png', type: file.type || 'image/png' });
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('שגיאה בקריאת קובץ התמונה'));
+      reader.onload = ev => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('קובץ התמונה פגום או לא נתמך'));
+        img.onload = () => {
+          const MAX_DIM = 1400;
+          let targetW = img.naturalWidth || img.width;
+          let targetH = img.naturalHeight || img.height;
+
+          if (targetW > MAX_DIM || targetH > MAX_DIM) {
+            const ratio = Math.min(MAX_DIM / targetW, MAX_DIM / targetH);
+            targetW = Math.round(targetW * ratio);
+            targetH = Math.round(targetH * ratio);
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          canvas.toBlob(
+            blob => {
+              if (!blob) {
+                reject(new Error('שגיאה בעיבוד התמונה'));
+                return;
+              }
+              const baseName = (file.name || 'logo').replace(/\.[^.]+$/, '');
+              resolve({ blob, name: `${baseName}.webp`, type: 'image/webp' });
+            },
+            'image/webp',
+            0.95
+          );
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   async function handleLogoFile(event) {
     const file = event.target.files[0];
     event.target.value = '';
     if (!file) return;
 
     try {
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-      showToast(`מעלה לוגו (${sizeMb}MB) ישירות ל-R2...`);
+      showToast('מעבד ומעלה לוגו באיכות גבוהה לענן...');
+      const prepared = await optimizeHighResLogo(file);
+      const sizeMb = (prepared.blob.size / (1024 * 1024)).toFixed(2);
 
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: {
-          'Content-Type': file.type || 'image/png',
+          'Content-Type': prepared.type,
           'X-Action': 'upload_logo_binary',
           'X-Admin-Password': state.adminPass,
-          'X-File-Name': encodeURIComponent(file.name || 'logo.png')
+          'X-File-Name': encodeURIComponent(prepared.name)
         },
-        body: file
+        body: prepared.blob
       });
 
       const text = await res.text();
@@ -1285,7 +1336,7 @@ const AdminApp = (() => {
         dom.setLogoUrl.value = json.logoUrl;
         updateLogoPreview();
       }
-      showToast(`הלוגו נשמר בענן באיכות מלאה (${sizeMb}MB)!`);
+      showToast(`הלוגו נשמר בענן באיכות מרבית (${sizeMb}MB)!`);
     } catch (e) {
       alert(e.message);
     }

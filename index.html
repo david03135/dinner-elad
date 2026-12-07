@@ -471,7 +471,7 @@ body {
 
 .center-logo-stage {
   flex: 1;
-  min-height: 0;
+  min-height: 160px;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -479,6 +479,7 @@ body {
   justify-content: center;
   position: relative;
   padding: 0.4vh;
+  overflow: hidden;
 }
 
 .logo-radial-halo {
@@ -490,8 +491,12 @@ body {
 }
 
 .center-campaign-logo {
-  max-width: 92%;
-  max-height: 100%;
+  width: auto;
+  height: auto;
+  max-width: 90%;
+  max-height: 36vh;
+  min-width: 120px;
+  min-height: 80px;
   object-fit: contain;
   position: relative;
   z-index: 2;
@@ -1221,7 +1226,6 @@ const DisplayApp = (() => {
 })();
 
 document.addEventListener('DOMContentLoaded', DisplayApp.init);
-
 </script>
 </body>
 </html>
