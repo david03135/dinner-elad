@@ -249,6 +249,12 @@ input:focus, select:focus {
 
 .btn:active { transform: scale(0.98); }
 
+.btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
 .btn-gold {
   background: linear-gradient(135deg, var(--gold-light), var(--gold));
   color: #0b132b;
@@ -449,7 +455,10 @@ th {
     <h1>ניהול הקמפיין והמסך המרכזי</h1>
     <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
       <span id="liveSummaryBadge" style="color:var(--gold-light); font-weight:700;"></span>
-      <a href="index.html" target="_blank" class="btn btn-outline btn-sm">פתח מסך ראשי ↗</a>
+      <a href="index.html" target="_blank" class="btn btn-outline btn-sm">
+        <span>פתח מסך ראשי</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      </a>
     </div>
   </div>
 
@@ -604,8 +613,14 @@ th {
 
           <input type="file" id="csvFileInput" accept=".csv,.txt" style="display:none;">
           <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-            <button type="button" class="btn btn-gold" id="triggerCsvBtn">בחר קובץ CSV לייבוא</button>
-            <button type="button" class="btn btn-outline" id="exportCsvBtn">ייצא את כל המתרימים ל-CSV ⬇</button>
+            <button type="button" class="btn btn-gold" id="triggerCsvBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>בחר קובץ CSV לייבוא</span>
+            </button>
+            <button type="button" class="btn btn-outline" id="exportCsvBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>ייצא את כל המתרימים ל-CSV</span>
+            </button>
           </div>
         </div>
       </div>
@@ -689,18 +704,36 @@ th {
           <input type="range" id="mediaSeekSlider" min="0" max="100" value="0" step="0.5" style="width:100%; accent-color:var(--gold); cursor:pointer; margin-bottom:14px;">
 
           <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
-            <button type="button" class="btn btn-outline btn-sm" id="mediaBack10Btn">⏪ אחורה 10 שנ׳</button>
-            <button type="button" class="btn btn-gold btn-sm" id="mediaPlayBtn">▶ נגן</button>
-            <button type="button" class="btn btn-outline btn-sm" id="mediaPauseBtn">⏸ השהה</button>
-            <button type="button" class="btn btn-outline btn-sm" id="mediaFwd10Btn">קדימה 10 שנ׳ ⏩</button>
-            <button type="button" class="btn btn-outline btn-sm" id="mediaRestartBtn">⏮ מהתחלה</button>
+            <button type="button" class="btn btn-outline btn-sm" id="mediaBack10Btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
+              <span>אחורה 10 שנ׳</span>
+            </button>
+            <button type="button" class="btn btn-gold btn-sm" id="mediaPlayBtn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>נגן</span>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="mediaPauseBtn">
+              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+              <span>השהה</span>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="mediaFwd10Btn">
+              <span>קדימה 10 שנ׳</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="mediaRestartBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+              <span>מהתחלה</span>
+            </button>
           </div>
         </div>
 
         <div style="background:rgba(9,18,43,0.75); border:1px solid var(--border); border-radius:14px; padding:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
             <label style="margin:0; color:var(--gold-light); font-weight:700;">עוצמת שמע (Volume): <span id="mediaVolPct">100%</span></label>
-            <button type="button" class="btn btn-outline btn-sm" id="mediaMuteBtn">🔊 השתקה / ביטול השתקה</button>
+            <button type="button" class="btn btn-outline btn-sm" id="mediaMuteBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <span>השתקה / ביטול השתקה</span>
+            </button>
           </div>
           <input type="range" id="mediaVolumeSlider" min="0" max="1" step="0.05" value="1" style="width:100%; accent-color:var(--gold); cursor:pointer; margin-top:10px;">
         </div>
@@ -751,7 +784,10 @@ th {
           </div>
           <div style="display:flex; gap:8px; align-items:center;">
             <input type="text" id="setLogoUrl" dir="ltr" placeholder="https://pub-....r2.dev/logo.png" style="text-align:left;">
-            <a id="openLogoUrlBtn" href="#" target="_blank" class="btn btn-outline btn-sm" style="display:none; white-space:nowrap;">בדוק קישור ↗</a>
+            <a id="openLogoUrlBtn" href="#" target="_blank" class="btn btn-outline btn-sm" style="display:none; white-space:nowrap;">
+              <span>בדוק קישור</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
           </div>
           <div class="logo-preview-box" id="logoPreviewWrap" style="display:none;">
             <img id="logoPreviewImg" alt="תצוגה מקדימה של הלוגו">
@@ -770,14 +806,20 @@ th {
         <div style="display:flex; flex-direction:column; gap:14px;">
           <div class="upload-zone">
             <p style="color:var(--gold-light); font-weight:700; margin-bottom:10px;">שמירת גיבוי מלא למחשב</p>
-            <button type="button" class="btn btn-gold" id="downloadBackupBtn">הורד קובץ גיבוי מלא (.json) ⬇</button>
+            <button type="button" class="btn btn-gold" id="downloadBackupBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>הורד קובץ גיבוי מלא (.json)</span>
+            </button>
           </div>
 
           <div class="upload-zone">
             <p style="color:#fca5a5; font-weight:700; margin-bottom:8px;">שחזור נתונים מקובץ גיבוי</p>
             <p style="font-size:0.83rem; color:var(--muted); margin-bottom:12px;">פעולה זו תחליף את הנתונים הקיימים בשרת בתוכן קובץ הגיבוי.</p>
             <input type="file" id="backupRestoreInput" accept=".json" style="display:none;">
-            <button type="button" class="btn btn-outline" id="triggerRestoreBtn">בחר קובץ גיבוי לשחזור ⬆</button>
+            <button type="button" class="btn btn-outline" id="triggerRestoreBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>בחר קובץ גיבוי לשחזור</span>
+            </button>
           </div>
         </div>
       </div>
