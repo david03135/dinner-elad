@@ -81,12 +81,14 @@ body {
   align-items: center;
   gap: 6px;
   z-index: 60;
-  opacity: 0.24;
-  transition: opacity 0.3s ease;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
 }
 
-.top-controls:hover {
+.top-controls.controls-visible {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .ctrl-btn {
@@ -853,7 +855,7 @@ body {
 <div class="custom-bg-layer" id="customBgLayer"></div>
 <div class="studio-beams"></div>
 
-<div class="top-controls">
+<div class="top-controls" id="topControls">
   <button class="ctrl-btn" id="mainScreenToggleBtn" aria-label="סימון מסך ראשי">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
     <span id="mainScreenBadgeText">מסך ראשי</span>
@@ -1004,6 +1006,7 @@ const DisplayApp = (() => {
     isMainScreen: initialMainFlag === null ? true : initialMainFlag === '1',
     popupTimeout: null,
     dockTimeout: null,
+    controlsHideTimer: null,
     soundEnabled: true,
     autoScrollEnabled: true,
     lastRenderedHash: '',
@@ -1036,7 +1039,7 @@ const DisplayApp = (() => {
 
   function cacheDom() {
     [
-      'customBgLayer', 'mainScreenToggleBtn', 'mainScreenBadgeText',
+      'customBgLayer', 'topControls', 'mainScreenToggleBtn', 'mainScreenBadgeText',
       'scrollToggleBtn', 'soundToggleBtn', 'soundIconOn', 'soundIconOff',
       'fullscreenBtn', 'totalPledgedDisplay', 'mainProgressBar', 'percentDisplay',
       'globalGoalDisplay', 'wallArena', 'rightWingViewport', 'rightWingTrack',
@@ -1715,6 +1718,44 @@ const DisplayApp = (() => {
   }
 
   function bindEvents() {
+    const showControlsTemporarily = () => {
+      if (!dom.topControls) return;
+      dom.topControls.classList.add('controls-visible');
+      if (state.controlsHideTimer) clearTimeout(state.controlsHideTimer);
+      state.controlsHideTimer = setTimeout(() => {
+        dom.topControls.classList.remove('controls-visible');
+      }, 2500);
+    };
+
+    const hideControlsNow = () => {
+      if (state.controlsHideTimer) {
+        clearTimeout(state.controlsHideTimer);
+        state.controlsHideTimer = null;
+      }
+      if (dom.topControls) {
+        dom.topControls.classList.remove('controls-visible');
+      }
+    };
+
+    document.addEventListener('mousemove', e => {
+      if (e.clientX <= 420 && e.clientY <= 140) {
+        showControlsTemporarily();
+      } else {
+        hideControlsNow();
+      }
+    });
+
+    document.addEventListener('touchstart', e => {
+      const t = e.touches && e.touches[0];
+      if (t && t.clientX <= 420 && t.clientY <= 140) {
+        showControlsTemporarily();
+      } else {
+        hideControlsNow();
+      }
+    }, { passive: true });
+
+    document.addEventListener('mouseleave', hideControlsNow);
+
     dom.mainScreenToggleBtn.addEventListener('click', () => {
       state.isMainScreen = !state.isMainScreen;
       localStorage.setItem(MAIN_SCREEN_FLAG_KEY, state.isMainScreen ? '1' : '0');
