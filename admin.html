@@ -1255,17 +1255,21 @@ const AdminApp = (() => {
     event.target.value = '';
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append('action', 'upload_logo');
-    formData.append('password', state.adminPass);
-    formData.append('logo', file);
-
     try {
-      showToast('מעלה לוגו באיכות מלאה לענן...');
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+      showToast(`מעלה לוגו (${sizeMb}MB) ישירות ל-R2...`);
+
       const res = await fetch(API_URL, {
         method: 'POST',
-        body: formData
+        headers: {
+          'Content-Type': file.type || 'image/png',
+          'X-Action': 'upload_logo_binary',
+          'X-Admin-Password': state.adminPass,
+          'X-File-Name': encodeURIComponent(file.name || 'logo.png')
+        },
+        body: file
       });
+
       const text = await res.text();
       let json;
       try {
@@ -1281,7 +1285,7 @@ const AdminApp = (() => {
         dom.setLogoUrl.value = json.logoUrl;
         updateLogoPreview();
       }
-      showToast('הלוגו נשמר בענן באיכות מלאה והקישור עודכן בשורה!');
+      showToast(`הלוגו נשמר בענן באיכות מלאה (${sizeMb}MB)!`);
     } catch (e) {
       alert(e.message);
     }

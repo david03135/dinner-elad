@@ -1,7 +1,7 @@
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Password, X-File-Name, X-Action',
   'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0'
 };
 
@@ -104,55 +104,25 @@ export async function onRequestPost({ request, env }) {
       return errorResponse('משתנה סביבה ADMIN_PASSWORD לא הוגדר בשרת', 500);
     }
 
-    const contentType = request.headers.get('content-type') || '';
-    let req = {};
-    let uploadedFile = null;
+    const headerAction = request.headers.get('x-action') || '';
+    const headerPass = request.headers.get('x-admin-password') || '';
 
-    if (contentType.includes('multipart/form-data')) {
-      const formData = await request.formData();
-      req.action = String(formData.get('action') || '');
-      req.password = String(formData.get('password') || '');
-      const fileEntry = formData.get('logo');
-      if (fileEntry && typeof fileEntry === 'object' && typeof fileEntry.arrayBuffer === 'function') {
-        uploadedFile = fileEntry;
+    if (headerAction === 'upload_logo_binary') {
+      if (headerPass !== adminPass) {
+        return errorResponse('סיסמת ניהול שגויה', 401);
       }
-    } else {
-      req = await request.json();
-    }
 
-    if (String(req.password || '') !== adminPass) {
-      return errorResponse('סיסמת ניהול שגויה', 401);
-    }
-
-    const kv = env.DINNER_KV;
-    if (!kv) {
-      return errorResponse('חיבור מסד נתונים DINNER_KV חסר בהגדרות הפרויקט', 500);
-    }
-
-    const action = String(req.action || '');
-    const data = await loadData(kv);
-
-    if (action === 'auth') {
-      return jsonResponse({ status: 'ok', data });
-    }
-
-    if (action === 'upload_logo') {
+      const kv = env.DINNER_KV;
       const bucket = env['dinner-assets'];
-      if (!bucket) {
-        return errorResponse('חיבור אחסון R2 בשם dinner-assets חסר בהגדרות הפרויקט', 500);
-      }
-
       const publicBase = String(env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
-      if (!publicBase) {
-        return errorResponse('משתנה סביבה R2_PUBLIC_URL חסר בהגדרות הפרויקט', 500);
-      }
 
-      if (!uploadedFile || uploadedFile.size === 0) {
-        return errorResponse('לא התקבל קובץ תמונה תקין להעלאה', 400);
-      }
+      if (!kv) return errorResponse('חיבור מסד נתונים DINNER_KV חסר', 500);
+      if (!bucket) return errorResponse('חיבור אחסון R2 בשם dinner-assets חסר', 500);
+      if (!publicBase) return errorResponse('משתנה סביבה R2_PUBLIC_URL חסר', 500);
+      if (!request.body) return errorResponse('לא התקבל גוף קובץ להעלאה', 400);
 
-      const fileName = String(uploadedFile.name || 'logo.png');
-      const extMatch = fileName.toLowerCase().match(/\.([a-z0-9]+)$/);
+      const rawName = decodeURIComponent(request.headers.get('x-file-name') || 'logo.png');
+      const extMatch = rawName.toLowerCase().match(/\.([a-z0-9]+)$/);
       const ext = extMatch ? extMatch[1] : 'png';
       const allowedExt = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'];
 
@@ -169,23 +139,45 @@ export async function onRequestPost({ request, env }) {
         gif: 'image/gif'
       };
 
+      const contentType = request.headers.get('content-type') || mimeMap[ext] || 'image/png';
       await removeOldLogos(bucket);
 
       const objectKey = `logo.${ext}`;
-      const buffer = await uploadedFile.arrayBuffer();
-
-      await bucket.put(objectKey, buffer, {
+      const putResult = await bucket.put(objectKey, request.body, {
         httpMetadata: {
-          contentType: uploadedFile.type || mimeMap[ext] || 'application/octet-stream',
+          contentType,
           cacheControl: 'public, max-age=31536000'
         }
       });
 
+      if (!putResult || !putResult.size) {
+        return errorResponse('הקובץ שנשמר ב-R2 ריק (0 בתים)', 500);
+      }
+
+      const data = await loadData(kv);
       const fullUrl = `${publicBase}/${objectKey}?v=${Date.now()}`;
       data.logoUrl = fullUrl;
       await saveData(kv, data);
 
-      return jsonResponse({ status: 'ok', logoUrl: fullUrl, data });
+      return jsonResponse({ status: 'ok', logoUrl: fullUrl, size: putResult.size, data });
+    }
+
+    const req = await request.json();
+
+    if (String(req.password || '') !== adminPass) {
+      return errorResponse('סיסמת ניהול שגויה', 401);
+    }
+
+    const kv = env.DINNER_KV;
+    if (!kv) {
+      return errorResponse('חיבור מסד נתונים DINNER_KV חסר בהגדרות הפרויקט', 500);
+    }
+
+    const action = String(req.action || '');
+    const data = await loadData(kv);
+
+    if (action === 'auth') {
+      return jsonResponse({ status: 'ok', data });
     }
 
     if (action === 'update_settings') {
