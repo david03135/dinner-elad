@@ -9,6 +9,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=David+Libre:wght@500;700&family=Frank+Ruhl+Libre:wght@500;700;900&family=Heebo:wght@400;500;700;800;900&family=Rubik:wght@500;700;800;900&family=Secular+One&family=Suez+One&display=swap" rel="stylesheet">
 <style>
+/* ==========================================================================
+   Design Tokens & Base Reset
+   ========================================================================== */
 :root {
   --primary: #0b142e;
   --primary-deep: #060b1c;
@@ -18,15 +21,21 @@
   --muted: #cbd5e1;
   --font-heading: 'Heebo', sans-serif;
   --font-donor: 'Heebo', sans-serif;
+  --surface-card: linear-gradient(160deg, rgba(16, 30, 66, 0.92) 0%, rgba(8, 16, 38, 0.96) 100%);
+  --surface-featured: linear-gradient(170deg, rgba(22, 42, 92, 0.94) 0%, rgba(10, 20, 48, 0.98) 100%);
+  --shadow-deep: 0 12px 30px rgba(0, 0, 0, 0.45);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-html, body {
+html,
+body {
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -34,14 +43,17 @@ html, body {
   color: var(--text);
   font-family: var(--font-donor);
   user-select: none;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Top-left hover-only hidden controls */
+/* ==========================================================================
+   Hover-Only Floating Controls (Top-Left)
+   ========================================================================== */
 .controls-hover-zone {
   position: fixed;
   top: 0;
   left: 0;
-  width: 280px;
+  width: 290px;
   height: 92px;
   z-index: 260;
   padding: 12px;
@@ -57,7 +69,7 @@ html, body {
   opacity: 0;
   pointer-events: none;
   transform: translateY(-6px);
-  transition: opacity 0.28s ease, transform 0.28s ease;
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
 .floating-controls.visible {
@@ -74,18 +86,18 @@ html, body {
   padding: 0 11px;
   border-radius: 10px;
   border: 1px solid rgba(226, 190, 101, 0.42);
-  background: rgba(8, 16, 38, 0.84);
+  background: rgba(8, 16, 38, 0.86);
   color: var(--accent-bright);
   font-family: 'Heebo', sans-serif;
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
   backdrop-filter: blur(8px);
-  transition: background 0.2s, border-color 0.2s;
+  transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .ctrl-btn:hover {
-  background: rgba(20, 36, 78, 0.95);
+  background: rgba(20, 36, 78, 0.96);
   border-color: var(--accent-bright);
 }
 
@@ -108,7 +120,9 @@ html, body {
   box-shadow: none;
 }
 
-/* Main Stage Shell */
+/* ==========================================================================
+   Main Stage Layout & Top Hero Bar
+   ========================================================================== */
 .stage-shell {
   width: 100%;
   height: 100vh;
@@ -121,7 +135,6 @@ html, body {
   z-index: 2;
 }
 
-/* Top Hero Bar */
 .hero-topbar {
   display: grid;
   grid-template-columns: minmax(170px, 0.72fr) minmax(320px, 1.56fr) minmax(170px, 0.72fr);
@@ -161,6 +174,7 @@ html, body {
   font-weight: 900;
   color: #ffffff;
   line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-goal-pill {
@@ -222,6 +236,7 @@ html, body {
   line-height: 1.05;
   text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
   letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-progress-wrap {
@@ -245,7 +260,9 @@ html, body {
   transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Countdown Timer Pill */
+/* ==========================================================================
+   Live Bonus Countdown Bar
+   ========================================================================== */
 .countdown-bar {
   display: none;
   align-items: center;
@@ -290,7 +307,9 @@ html, body {
   letter-spacing: 0.05em;
 }
 
-/* Main Wall Arena (3 Columns: Right Wing, Center Sanctuary, Left Wing) */
+/* ==========================================================================
+   Main 3-Column Wall Arena
+   ========================================================================== */
 .wall-arena {
   flex: 1;
   min-height: 0;
@@ -326,13 +345,14 @@ html, body {
 
 .donor-brick {
   position: relative;
-  background: linear-gradient(160deg, rgba(16, 30, 66, 0.92) 0%, rgba(8, 16, 38, 0.96) 100%);
+  background: var(--surface-card);
   border: 1px solid rgba(226, 190, 101, 0.42);
   border-radius: 10px;
   padding: clamp(7px, 1.05vh, 13px) clamp(8px, 0.9vw, 14px);
   text-align: center;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   overflow: hidden;
+  contain: content;
 }
 
 .donor-brick::before,
@@ -386,6 +406,7 @@ html, body {
   font-weight: 900;
   color: var(--accent-bright);
   margin-top: 2px;
+  font-variant-numeric: tabular-nums;
 }
 
 .donor-note {
@@ -398,7 +419,9 @@ html, body {
   margin-top: 2px;
 }
 
-/* Center Sanctuary */
+/* ==========================================================================
+   Center Sanctuary (Top Pledger, Large Raised Logo, Latest Pledger)
+   ========================================================================== */
 .center-sanctuary {
   display: flex;
   flex-direction: column;
@@ -412,12 +435,12 @@ html, body {
 .featured-card {
   width: 100%;
   position: relative;
-  background: linear-gradient(170deg, rgba(22, 42, 92, 0.94) 0%, rgba(10, 20, 48, 0.98) 100%);
+  background: var(--surface-featured);
   border: 1.8px solid var(--accent);
   border-radius: 14px;
   padding: clamp(8px, 1.2vh, 16px) clamp(12px, 1.4vw, 22px);
   text-align: center;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(226, 190, 101, 0.16);
+  box-shadow: var(--shadow-deep), 0 0 22px rgba(226, 190, 101, 0.16);
   flex-shrink: 0;
 }
 
@@ -479,6 +502,7 @@ html, body {
   font-weight: 900;
   color: var(--accent-bright);
   margin-top: 2px;
+  font-variant-numeric: tabular-nums;
 }
 
 .featured-note {
@@ -500,7 +524,6 @@ html, body {
   box-shadow: 0 0 36px rgba(250, 227, 162, 0.72), 0 12px 30px rgba(0, 0, 0, 0.5);
 }
 
-/* Raised Large Logo Stage */
 .center-logo-stage {
   flex: 1;
   min-height: 160px;
@@ -556,7 +579,9 @@ html, body {
   margin-top: 6px;
 }
 
-/* Focused Center Popup with Fly-to-Latest Animation */
+/* ==========================================================================
+   Overlays: Popup, Celebration, Confetti, Standby & Media Video
+   ========================================================================== */
 .popup-stage {
   position: fixed;
   inset: 0;
@@ -621,6 +646,7 @@ html, body {
   color: var(--accent-bright);
   margin: 10px 0;
   text-shadow: 0 4px 20px rgba(226, 190, 101, 0.45);
+  font-variant-numeric: tabular-nums;
 }
 
 .popup-note {
@@ -630,7 +656,6 @@ html, body {
   font-weight: 600;
 }
 
-/* Goal Celebration Banner */
 .goal-celebration-banner {
   position: fixed;
   top: 14vh;
@@ -658,7 +683,6 @@ html, body {
   transform: translateX(-50%) scale(1);
 }
 
-/* Confetti Canvas */
 #confettiCanvas {
   position: fixed;
   inset: 0;
@@ -668,7 +692,6 @@ html, body {
   z-index: 205;
 }
 
-/* Standby / Welcome Overlay */
 .standby-overlay {
   position: fixed;
   inset: 0;
@@ -723,7 +746,6 @@ html, body {
   max-width: 900px;
 }
 
-/* Presentation / Video Overlay with Dynamic Aspect-Ratio Gold Frame */
 .media-overlay {
   position: fixed;
   inset: 0;
@@ -778,7 +800,7 @@ html, body {
   display: none;
 }
 
-/* Portrait / Narrow Responsive Guard */
+/* Portrait / Narrow Screen Guard */
 @media (max-aspect-ratio: 11/10) {
   .wall-arena {
     grid-template-columns: minmax(0, 0.9fr) minmax(240px, 1.2fr) minmax(0, 0.9fr);
@@ -942,54 +964,73 @@ html, body {
 
 <script>
 const DinnerDisplay = (() => {
-  const API_URL = '/api';
-  const IDB_NAME = 'DinnerOfflineMediaDB';
-  const IDB_STORE = 'mediaFiles';
-
-  function createMediaChannel() {
-    try {
-      if ('BroadcastChannel' in window) {
-        return new BroadcastChannel('dinner_media_channel');
-      }
-    } catch (e) {}
-    return null;
-  }
-
-  function normalizeVolume(val) {
-    if (val === undefined || val === null || val === '') return 1;
-    const num = Number(val);
-    return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 1;
-  }
-
-  const state = {
-    data: null,
-    isMainScreen: true,
-    soundEnabled: true,
-    serverTimeOffsetMs: 0,
-    displayedTotal: 0,
-    totalAnimRaf: null,
-    lastWingHash: '',
-    scrollOffsets: { right: 0, left: 0 },
-    lastScrollTs: 0,
-    hoverHideTimer: null,
-    // Popup queue
-    initializedPopups: false,
-    seenPopupIds: new Set(),
-    popupQueue: [],
-    popupActive: false,
-    // Goal celebration
-    initializedGoal: false,
-    celebratedGoalValue: 0,
-    confettiParticles: [],
-    confettiRunning: false,
-    // Media
-    localObjectUrl: '',
-    lastMediaSrcKey: '',
-    lastMediaCommandId: 0,
-    mediaChannel: createMediaChannel()
+  /* ========================================================================
+     Configuration & Utilities
+     ======================================================================== */
+  const CONFIG = {
+    API_URL: '/api',
+    POLL_INTERVAL_MS: 1200,
+    FETCH_TIMEOUT_MS: 4500,
+    SCROLL_SPEED_PX: 24,
+    MAX_CONFETTI: 320,
+    IDB_NAME: 'DinnerOfflineMediaDB',
+    IDB_STORE: 'mediaFiles',
+    CHANNEL_NAME: 'dinner_media_channel',
+    LS_MAIN_SCREEN: 'dinner_is_main_screen_v1',
+    LS_SOUND: 'dinner_sound_enabled_v1'
   };
 
+  const Utils = {
+    escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    },
+    formatILS(n) {
+      return `₪${Math.round(Number(n) || 0).toLocaleString('he-IL')}`;
+    },
+    normalizeVolume(val) {
+      if (val === undefined || val === null || val === '') return 1;
+      const num = Number(val);
+      return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 1;
+    },
+    getStorageBool(key, fallback) {
+      try {
+        const val = localStorage.getItem(key);
+        if (val === 'true') return true;
+        if (val === 'false') return false;
+      } catch (e) {}
+      return fallback;
+    },
+    setStorageBool(key, val) {
+      try {
+        localStorage.setItem(key, String(Boolean(val)));
+      } catch (e) {}
+    },
+    createChannel(name) {
+      try {
+        if ('BroadcastChannel' in window) return new BroadcastChannel(name);
+      } catch (e) {}
+      return null;
+    }
+  };
+
+  /* ========================================================================
+     Shared State & DOM Registry
+     ======================================================================== */
   const dom = {};
+  const state = {
+    data: null,
+    isMainScreen: Utils.getStorageBool(CONFIG.LS_MAIN_SCREEN, true),
+    soundEnabled: Utils.getStorageBool(CONFIG.LS_SOUND, true),
+    serverTimeOffsetMs: 0,
+    isFetching: false,
+    displayedTotal: 0,
+    totalAnimRaf: null,
+    initializedGoal: false,
+    celebratedGoalValue: 0,
+    hoverHideTimer: null
+  };
 
   function cacheDom() {
     [
@@ -1012,16 +1053,458 @@ const DinnerDisplay = (() => {
     });
   }
 
-  function escapeHtml(s) {
-    return String(s || '').replace(/[&<>"']/g, m => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[m]));
-  }
+  /* ========================================================================
+     AudioFX Module (Single Reused AudioContext to Prevent Browser Limits)
+     ======================================================================== */
+  const AudioFX = (() => {
+    let audioCtx = null;
 
-  function formatILS(n) {
-    return `₪${Math.round(Number(n) || 0).toLocaleString('he-IL')}`;
-  }
+    function playChime() {
+      if (!state.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtx) {
+          audioCtx = new AudioCtx();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        const baseTime = audioCtx.currentTime;
+        notes.forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          const start = baseTime + i * 0.085;
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.exponentialRampToValueAtTime(0.14, start + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.55);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + 0.6);
+        });
+      } catch (e) {}
+    }
 
+    return { playChime };
+  })();
+
+  /* ========================================================================
+     ConfettiEngine Module (Capped Particles & DPR-Aware Canvas)
+     ======================================================================== */
+  const ConfettiEngine = (() => {
+    const colors = ['#fae3a2', '#e2be65', '#ffffff', '#f59e0b', '#fbbf24'];
+    let particles = [];
+    let running = false;
+
+    function resize() {
+      if (!dom.confettiCanvas) return;
+      dom.confettiCanvas.width = window.innerWidth;
+      dom.confettiCanvas.height = window.innerHeight;
+    }
+
+    function launch(count = 90) {
+      if (document.hidden) return;
+      const allowed = Math.max(0, CONFIG.MAX_CONFETTI - particles.length);
+      const spawnCount = Math.min(count, allowed);
+      for (let i = 0; i < spawnCount; i++) {
+        particles.push({
+          x: Math.random() * window.innerWidth,
+          y: -20 - Math.random() * 160,
+          w: 6 + Math.random() * 7,
+          h: 10 + Math.random() * 9,
+          vx: (Math.random() - 0.5) * 3.2,
+          vy: 2.6 + Math.random() * 4.4,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.14,
+          color: colors[i % colors.length]
+        });
+      }
+      if (!running && particles.length > 0) {
+        running = true;
+        requestAnimationFrame(step);
+      }
+    }
+
+    function step() {
+      const ctx = dom.confettiCanvas.getContext('2d');
+      ctx.clearRect(0, 0, dom.confettiCanvas.width, dom.confettiCanvas.height);
+
+      particles = particles.filter(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vRot;
+        if (p.y > dom.confettiCanvas.height + 30) return false;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+        return true;
+      });
+
+      if (particles.length > 0) {
+        requestAnimationFrame(step);
+      } else {
+        running = false;
+      }
+    }
+
+    return { resize, launch };
+  })();
+
+  /* ========================================================================
+     WallScroller Module (Seamless Dual-Wing Infinite Scroll)
+     ======================================================================== */
+  const WallScroller = (() => {
+    let lastHash = '';
+    let lastTs = 0;
+    const offsets = { right: 0, left: 0 };
+
+    function renderBrick(p, rank) {
+      return `
+        <div class="donor-brick">
+          <span class="donor-rank">#${rank}</span>
+          <div class="donor-name">${Utils.escapeHtml(p.name)}</div>
+          <div class="donor-amount">${Utils.formatILS(p.pledged)}</div>
+          ${p.note ? `<div class="donor-note">${Utils.escapeHtml(p.note)}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function populateTrack(items, trackEl, wingEl) {
+      if (items.length === 0) {
+        trackEl.innerHTML = '';
+        return;
+      }
+      const baseHtml = items.map(item => renderBrick(item.p, item.rank)).join('');
+      trackEl.innerHTML = baseHtml;
+      requestAnimationFrame(() => {
+        if (trackEl.scrollHeight > wingEl.clientHeight + 20) {
+          trackEl.innerHTML = baseHtml + baseHtml;
+        }
+      });
+    }
+
+    function update(activeList) {
+      const hash = activeList.map(p => `${p.code}:${p.name}:${p.pledged}:${p.note || ''}`).join('|');
+      if (hash === lastHash) return;
+      lastHash = hash;
+
+      const rightItems = [];
+      const leftItems = [];
+      activeList.forEach((p, idx) => {
+        const entry = { p, rank: idx + 1 };
+        if (idx % 2 === 0) rightItems.push(entry);
+        else leftItems.push(entry);
+      });
+
+      populateTrack(rightItems, dom.rightTrack, dom.rightWing);
+      populateTrack(leftItems, dom.leftTrack, dom.leftWing);
+    }
+
+    function tick(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      if (!document.hidden) {
+        const advance = (key, trackEl, wingEl) => {
+          const halfH = trackEl.scrollHeight / 2;
+          if (trackEl.scrollHeight <= wingEl.clientHeight + 20 || halfH <= 0) {
+            offsets[key] = 0;
+            trackEl.style.transform = 'translateY(0px)';
+            return;
+          }
+          offsets[key] += CONFIG.SCROLL_SPEED_PX * dt;
+          if (offsets[key] >= halfH) offsets[key] -= halfH;
+          trackEl.style.transform = `translateY(-${offsets[key].toFixed(1)}px)`;
+        };
+
+        advance('right', dom.rightTrack, dom.rightWing);
+        advance('left', dom.leftTrack, dom.leftWing);
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    function start() {
+      requestAnimationFrame(tick);
+    }
+
+    return { update, start };
+  })();
+
+  /* ========================================================================
+     PopupManager Module (Smart Queue + FLIP Fly-to-Latest Animation)
+     ======================================================================== */
+  const PopupManager = (() => {
+    let initialized = false;
+    let active = false;
+    const seenIds = new Set();
+    const queue = [];
+
+    function ingest(data) {
+      const source = Array.isArray(data.popupQueue) && data.popupQueue.length > 0
+        ? data.popupQueue
+        : (data.popup && data.popup.id ? [data.popup] : []);
+
+      if (!initialized) {
+        source.forEach(p => { if (p && p.id) seenIds.add(p.id); });
+        initialized = true;
+        return;
+      }
+
+      const serverNowSec = (Date.now() + state.serverTimeOffsetMs) / 1000;
+      source.forEach(p => {
+        if (!p || !p.id || seenIds.has(p.id)) return;
+        seenIds.add(p.id);
+        if (serverNowSec - (Number(p.timestamp) || 0) <= 65) {
+          queue.push(p);
+        }
+      });
+
+      processNext();
+    }
+
+    function processNext() {
+      if (active || queue.length === 0) return;
+
+      const media = state.data?.media;
+      if (media && media.active && MediaController.shouldDisplay(media) && media.allowPopupsOverVideo === false) {
+        return;
+      }
+
+      const pop = queue.shift();
+      active = true;
+
+      const isPledge = pop.type === 'pledge';
+      dom.popupBadge.innerHTML = isPledge
+        ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg><span>התחייבות חדשה!</span>'
+        : '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15h-2v-2h2zm0-4h-2V7h2z"/></svg><span>הודעה מיוחדת</span>';
+
+      dom.popupTitle.textContent = pop.title || '';
+      dom.popupAmount.textContent = pop.amount > 0 ? Utils.formatILS(pop.amount) : '';
+      dom.popupAmount.style.display = pop.amount > 0 ? 'block' : 'none';
+      dom.popupNote.textContent = pop.note || '';
+      dom.popupNote.style.display = pop.note ? 'block' : 'none';
+
+      dom.popupCard.classList.remove('flying');
+      dom.popupCard.style.transform = '';
+      void dom.popupCard.offsetWidth;
+      dom.popupCard.classList.add('show');
+
+      AudioFX.playChime();
+      ConfettiEngine.launch(isPledge ? 75 : 55);
+
+      const hasBacklog = queue.length > 0;
+      const displayMs = hasBacklog ? 4000 : Math.max(3500, (Number(pop.duration) || 7) * 1000);
+
+      setTimeout(() => {
+        if (isPledge && dom.latestPledgerCard) {
+          const cardRect = dom.popupCard.getBoundingClientRect();
+          const targetRect = dom.latestPledgerCard.getBoundingClientRect();
+          const dx = (targetRect.left + targetRect.width / 2) - (cardRect.left + cardRect.width / 2);
+          const dy = (targetRect.top + targetRect.height / 2) - (cardRect.top + cardRect.height / 2);
+          const scale = Math.max(0.28, targetRect.width / Math.max(1, cardRect.width));
+
+          dom.popupCard.classList.add('flying');
+          dom.popupCard.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+
+          setTimeout(() => {
+            dom.popupCard.classList.remove('show', 'flying');
+            dom.popupCard.style.transform = '';
+            dom.latestPledgerCard.classList.add('flash-arrive');
+            setTimeout(() => dom.latestPledgerCard.classList.remove('flash-arrive'), 750);
+            active = false;
+            setTimeout(processNext, 250);
+          }, 850);
+        } else {
+          dom.popupCard.classList.remove('show');
+          setTimeout(() => {
+            active = false;
+            setTimeout(processNext, 250);
+          }, 450);
+        }
+      }, displayMs);
+    }
+
+    return { ingest, processNext };
+  })();
+
+  /* ========================================================================
+     MediaController Module (Online R2 + Offline Direct Disk Handle)
+     ======================================================================== */
+  const MediaController = (() => {
+    const channel = Utils.createChannel(CONFIG.CHANNEL_NAME);
+    let localObjectUrl = '';
+    let lastSrcKey = '';
+    let lastCommandId = 0;
+
+    function shouldDisplay(media) {
+      if (!media || !media.active) return false;
+      if (media.targetMode === 'all_screens') return true;
+      return state.isMainScreen;
+    }
+
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(CONFIG.IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(CONFIG.IDB_STORE)) {
+            req.result.createObjectStore(CONFIG.IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function resolveLocalUrl() {
+      try {
+        const db = await openDb();
+        const record = await new Promise(resolve => {
+          const tx = db.transaction(CONFIG.IDB_STORE, 'readonly');
+          const req = tx.objectStore(CONFIG.IDB_STORE).get('active_presentation');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+        if (!record) return '';
+        if (record.handle && typeof record.handle.getFile === 'function') {
+          const file = await record.handle.getFile();
+          if (localObjectUrl) URL.revokeObjectURL(localObjectUrl);
+          localObjectUrl = URL.createObjectURL(file);
+          return localObjectUrl;
+        }
+        if (record.blob) {
+          if (localObjectUrl) URL.revokeObjectURL(localObjectUrl);
+          localObjectUrl = URL.createObjectURL(record.blob);
+          return localObjectUrl;
+        }
+        return '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    async function sync(media) {
+      const vid = dom.presentationVideo;
+      if (!shouldDisplay(media)) {
+        if (dom.mediaOverlay.classList.contains('active')) {
+          dom.mediaOverlay.classList.remove('active');
+          vid.pause();
+          PopupManager.processNext();
+        }
+        return;
+      }
+
+      dom.mediaOverlay.classList.add('active');
+      const srcKey = `${media.sourceType}:${media.url || 'local'}`;
+      if (srcKey !== lastSrcKey || !vid.src) {
+        lastSrcKey = srcKey;
+        if (media.sourceType === 'online' && media.url) {
+          vid.src = media.url;
+          dom.mediaStatusHint.style.display = 'none';
+        } else {
+          const localUrl = await resolveLocalUrl();
+          if (localUrl) {
+            vid.src = localUrl;
+            dom.mediaStatusHint.style.display = 'none';
+          } else {
+            dom.mediaStatusHint.textContent = 'לא נמצא קובץ וידאו מקומי בדפדפן זה — יש לבחור קובץ בדשבורד או לעבור למצב Online';
+            dom.mediaStatusHint.style.display = 'block';
+            return;
+          }
+        }
+      }
+
+      vid.volume = Utils.normalizeVolume(media.volume);
+      vid.muted = Boolean(media.muted);
+
+      const serverNow = Date.now() + state.serverTimeOffsetMs;
+      let targetTime = Number(media.position) || 0;
+      if (media.playing && media.updatedAt) {
+        targetTime += Math.max(0, (serverNow - Number(media.updatedAt)) / 1000);
+      }
+
+      if (vid.readyState >= 1) {
+        const drift = Math.abs((vid.currentTime || 0) - targetTime);
+        const isNewCommand = (Number(media.commandId) || 0) !== lastCommandId;
+        if (isNewCommand || drift > 2.2) {
+          const clampedTime = Number.isFinite(vid.duration)
+            ? Math.min(vid.duration, Math.max(0, targetTime))
+            : Math.max(0, targetTime);
+          vid.currentTime = clampedTime;
+        }
+      }
+      lastCommandId = Number(media.commandId) || 0;
+
+      if (media.playing) {
+        if (vid.paused) {
+          vid.play().catch(() => {
+            vid.muted = true;
+            vid.play().catch(() => {});
+          });
+        }
+      } else if (!vid.paused) {
+        vid.pause();
+      }
+    }
+
+    function bind() {
+      dom.presentationVideo.addEventListener('loadedmetadata', () => {
+        const vw = dom.presentationVideo.videoWidth;
+        const vh = dom.presentationVideo.videoHeight;
+        if (vw && vh) {
+          dom.mediaGoldFrame.style.aspectRatio = `${vw} / ${vh}`;
+        }
+      });
+
+      if (!channel) return;
+
+      channel.onmessage = (e) => {
+        const msg = e.data;
+        if (!msg) return;
+        if (msg.type === 'local_file_updated') {
+          lastSrcKey = '';
+          if (state.data?.media?.active) sync(state.data.media);
+        } else if (msg.type === 'media_command' && msg.media) {
+          if (state.data) state.data.media = msg.media;
+          sync(msg.media);
+        } else if (msg.type === 'seek_absolute') {
+          dom.presentationVideo.currentTime = Math.max(0, Number(msg.time) || 0);
+        } else if (msg.type === 'volume_change') {
+          dom.presentationVideo.volume = Utils.normalizeVolume(msg.volume);
+          dom.presentationVideo.muted = Boolean(msg.muted);
+        } else if (msg.type === 'mute_toggle') {
+          dom.presentationVideo.muted = Boolean(msg.muted);
+        }
+      };
+
+      setInterval(() => {
+        if (dom.mediaOverlay.classList.contains('active') && state.isMainScreen) {
+          try {
+            channel.postMessage({
+              type: 'playback_telemetry',
+              currentTime: dom.presentationVideo.currentTime || 0,
+              duration: Number.isFinite(dom.presentationVideo.duration) ? dom.presentationVideo.duration : 0,
+              paused: dom.presentationVideo.paused
+            });
+          } catch (e) {}
+        }
+      }, 600);
+    }
+
+    return { shouldDisplay, sync, bind };
+  })();
+
+  /* ========================================================================
+     UI Rendering, Theme, Countdown & Goal Celebration
+     ======================================================================== */
   function updateResponsiveLayout() {
     const ratio = window.innerWidth / Math.max(1, window.innerHeight);
     let cols = 2;
@@ -1030,7 +1513,7 @@ const DinnerDisplay = (() => {
 
     dom.rightWing.setAttribute('data-cols', String(cols));
     dom.leftWing.setAttribute('data-cols', String(cols));
-    resizeConfettiCanvas();
+    ConfettiEngine.resize();
   }
 
   function applyThemeAndFonts(data) {
@@ -1064,7 +1547,7 @@ const DinnerDisplay = (() => {
     const diff = target - startVal;
     if (Math.abs(diff) < 1) {
       state.displayedTotal = target;
-      dom.totalPledgedDisplay.textContent = formatILS(target);
+      dom.totalPledgedDisplay.textContent = Utils.formatILS(target);
       return;
     }
     const startTs = performance.now();
@@ -1073,260 +1556,29 @@ const DinnerDisplay = (() => {
       const p = Math.min(1, (now - startTs) / duration);
       const ease = 1 - Math.pow(1 - p, 3);
       state.displayedTotal = startVal + diff * ease;
-      dom.totalPledgedDisplay.textContent = formatILS(state.displayedTotal);
+      dom.totalPledgedDisplay.textContent = Utils.formatILS(state.displayedTotal);
       if (p < 1) {
         state.totalAnimRaf = requestAnimationFrame(step);
       } else {
         state.displayedTotal = target;
-        dom.totalPledgedDisplay.textContent = formatILS(target);
+        dom.totalPledgedDisplay.textContent = Utils.formatILS(target);
       }
     };
     state.totalAnimRaf = requestAnimationFrame(step);
   }
 
-  function renderBrickHtml(p, rank) {
-    return `
-      <div class="donor-brick">
-        <span class="donor-rank">#${rank}</span>
-        <div class="donor-name">${escapeHtml(p.name)}</div>
-        <div class="donor-amount">${formatILS(p.pledged)}</div>
-        ${p.note ? `<div class="donor-note">${escapeHtml(p.note)}</div>` : ''}
-      </div>
-    `;
-  }
-
-  function renderWings(activeList) {
-    const hash = activeList.map(p => `${p.code}:${p.name}:${p.pledged}:${p.note || ''}`).join('|');
-    if (hash === state.lastWingHash) return;
-    state.lastWingHash = hash;
-
-    const rightItems = [];
-    const leftItems = [];
-    activeList.forEach((p, idx) => {
-      const rank = idx + 1;
-      if (idx % 2 === 0) rightItems.push({ p, rank });
-      else leftItems.push({ p, rank });
-    });
-
-    const buildTrack = (items, trackEl, wingEl) => {
-      if (items.length === 0) {
-        trackEl.innerHTML = '';
-        return;
-      }
-      const baseHtml = items.map(item => renderBrickHtml(item.p, item.rank)).join('');
-      trackEl.innerHTML = baseHtml;
-      requestAnimationFrame(() => {
-        if (trackEl.scrollHeight > wingEl.clientHeight + 20) {
-          trackEl.innerHTML = baseHtml + baseHtml;
-        }
-      });
-    };
-
-    buildTrack(rightItems, dom.rightTrack, dom.rightWing);
-    buildTrack(leftItems, dom.leftTrack, dom.leftWing);
-  }
-
-  function runAutoScroll(ts) {
-    if (!state.lastScrollTs) state.lastScrollTs = ts;
-    const dt = Math.min(0.05, (ts - state.lastScrollTs) / 1000);
-    state.lastScrollTs = ts;
-
-    const speedPxPerSec = 24;
-    const advanceWing = (key, trackEl, wingEl) => {
-      const halfH = trackEl.scrollHeight / 2;
-      if (trackEl.scrollHeight <= wingEl.clientHeight + 20 || halfH <= 0) {
-        state.scrollOffsets[key] = 0;
-        trackEl.style.transform = 'translateY(0px)';
-        return;
-      }
-      state.scrollOffsets[key] += speedPxPerSec * dt;
-      if (state.scrollOffsets[key] >= halfH) {
-        state.scrollOffsets[key] -= halfH;
-      }
-      trackEl.style.transform = `translateY(-${state.scrollOffsets[key].toFixed(1)}px)`;
-    };
-
-    advanceWing('right', dom.rightTrack, dom.rightWing);
-    advanceWing('left', dom.leftTrack, dom.leftWing);
-    requestAnimationFrame(runAutoScroll);
-  }
-
-  function playChime() {
-    if (!state.soundEnabled) return;
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.value = freq;
-        const start = ctx.currentTime + i * 0.085;
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.exponentialRampToValueAtTime(0.14, start + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.55);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + 0.6);
-      });
-    } catch (e) {}
-  }
-
-  /* Confetti Engine */
-  function resizeConfettiCanvas() {
-    dom.confettiCanvas.width = window.innerWidth;
-    dom.confettiCanvas.height = window.innerHeight;
-  }
-
-  function launchConfetti(count = 90) {
-    const colors = ['#fae3a2', '#e2be65', '#ffffff', '#f59e0b', '#fbbf24'];
-    for (let i = 0; i < count; i++) {
-      state.confettiParticles.push({
-        x: Math.random() * window.innerWidth,
-        y: -20 - Math.random() * 160,
-        w: 6 + Math.random() * 7,
-        h: 10 + Math.random() * 9,
-        vx: (Math.random() - 0.5) * 3.2,
-        vy: 2.6 + Math.random() * 4.4,
-        rot: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 0.14,
-        color: colors[i % colors.length],
-        life: 1
-      });
-    }
-    if (!state.confettiRunning) {
-      state.confettiRunning = true;
-      requestAnimationFrame(stepConfetti);
-    }
-  }
-
-  function stepConfetti() {
-    const ctx = dom.confettiCanvas.getContext('2d');
-    ctx.clearRect(0, 0, dom.confettiCanvas.width, dom.confettiCanvas.height);
-
-    state.confettiParticles = state.confettiParticles.filter(p => {
-      p.x += p.vx;
-      p.y += p.vy;
-      p.rot += p.vRot;
-      if (p.y > dom.confettiCanvas.height + 30) return false;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-      ctx.restore();
-      return true;
-    });
-
-    if (state.confettiParticles.length > 0) {
-      requestAnimationFrame(stepConfetti);
-    } else {
-      state.confettiRunning = false;
-    }
-  }
-
   function triggerGoalCelebration(goalVal) {
     state.celebratedGoalValue = goalVal;
     dom.goalCelebrationBanner.classList.add('show');
-    playChime();
-    launchConfetti(160);
-    setTimeout(() => launchConfetti(120), 1500);
-    setTimeout(() => launchConfetti(100), 3200);
+    AudioFX.playChime();
+    ConfettiEngine.launch(160);
+    setTimeout(() => ConfettiEngine.launch(120), 1500);
+    setTimeout(() => ConfettiEngine.launch(100), 3200);
     setTimeout(() => {
       dom.goalCelebrationBanner.classList.remove('show');
     }, 8500);
   }
 
-  /* Smart Popup Queue */
-  function ingestPopups(data) {
-    const queueSource = Array.isArray(data.popupQueue) && data.popupQueue.length > 0
-      ? data.popupQueue
-      : (data.popup && data.popup.id ? [data.popup] : []);
-
-    if (!state.initializedPopups) {
-      queueSource.forEach(p => { if (p && p.id) state.seenPopupIds.add(p.id); });
-      state.initializedPopups = true;
-      return;
-    }
-
-    const serverNowSec = (Date.now() + state.serverTimeOffsetMs) / 1000;
-    queueSource.forEach(p => {
-      if (!p || !p.id || state.seenPopupIds.has(p.id)) return;
-      state.seenPopupIds.add(p.id);
-      if (serverNowSec - (Number(p.timestamp) || 0) <= 65) {
-        state.popupQueue.push(p);
-      }
-    });
-
-    processPopupQueue();
-  }
-
-  function processPopupQueue() {
-    if (state.popupActive || state.popupQueue.length === 0) return;
-
-    const media = state.data?.media;
-    if (media && media.active && shouldShowMediaOnThisScreen(media) && media.allowPopupsOverVideo === false) {
-      return;
-    }
-
-    const pop = state.popupQueue.shift();
-    state.popupActive = true;
-
-    const isPledge = pop.type === 'pledge';
-    dom.popupBadge.innerHTML = isPledge
-      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg><span>התחייבות חדשה!</span>'
-      : '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15h-2v-2h2zm0-4h-2V7h2z"/></svg><span>הודעה מיוחדת</span>';
-
-    dom.popupTitle.textContent = pop.title || '';
-    dom.popupAmount.textContent = pop.amount > 0 ? formatILS(pop.amount) : '';
-    dom.popupAmount.style.display = pop.amount > 0 ? 'block' : 'none';
-    dom.popupNote.textContent = pop.note || '';
-    dom.popupNote.style.display = pop.note ? 'block' : 'none';
-
-    dom.popupCard.classList.remove('flying');
-    dom.popupCard.style.transform = '';
-    void dom.popupCard.offsetWidth;
-    dom.popupCard.classList.add('show');
-
-    playChime();
-    launchConfetti(isPledge ? 75 : 55);
-
-    const hasBacklog = state.popupQueue.length > 0;
-    const displayMs = hasBacklog ? 4000 : Math.max(3500, (Number(pop.duration) || 7) * 1000);
-
-    setTimeout(() => {
-      if (isPledge && dom.latestPledgerCard) {
-        const cardRect = dom.popupCard.getBoundingClientRect();
-        const targetRect = dom.latestPledgerCard.getBoundingClientRect();
-        const dx = (targetRect.left + targetRect.width / 2) - (cardRect.left + cardRect.width / 2);
-        const dy = (targetRect.top + targetRect.height / 2) - (cardRect.top + cardRect.height / 2);
-        const scale = Math.max(0.28, targetRect.width / Math.max(1, cardRect.width));
-
-        dom.popupCard.classList.add('flying');
-        dom.popupCard.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
-
-        setTimeout(() => {
-          dom.popupCard.classList.remove('show', 'flying');
-          dom.popupCard.style.transform = '';
-          dom.latestPledgerCard.classList.add('flash-arrive');
-          setTimeout(() => dom.latestPledgerCard.classList.remove('flash-arrive'), 750);
-          state.popupActive = false;
-          setTimeout(processPopupQueue, 250);
-        }, 850);
-      } else {
-        dom.popupCard.classList.remove('show');
-        setTimeout(() => {
-          state.popupActive = false;
-          setTimeout(processPopupQueue, 250);
-        }, 450);
-      }
-    }, displayMs);
-  }
-
-  /* Countdown Timer Ticker */
   function updateCountdownDisplay() {
     const timer = state.data?.timer;
     if (!timer || !timer.active || !timer.endTime) {
@@ -1343,115 +1595,11 @@ const DinnerDisplay = (() => {
     dom.countdownBar.classList.toggle('urgent', remSec > 0 && remSec <= 60);
   }
 
-  /* Media Presentation (Online R2 + Offline Direct Disk Handle) */
-  function shouldShowMediaOnThisScreen(media) {
-    if (!media || !media.active) return false;
-    if (media.targetMode === 'all_screens') return true;
-    return state.isMainScreen;
-  }
-
-  function openMediaDb() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(IDB_NAME, 1);
-      req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
-          req.result.createObjectStore(IDB_STORE);
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  async function loadLocalMediaUrl() {
-    try {
-      const db = await openMediaDb();
-      const record = await new Promise(resolve => {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const req = tx.objectStore(IDB_STORE).get('active_presentation');
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => resolve(null);
-      });
-      if (!record) return '';
-      if (record.handle && typeof record.handle.getFile === 'function') {
-        const file = await record.handle.getFile();
-        if (state.localObjectUrl) URL.revokeObjectURL(state.localObjectUrl);
-        state.localObjectUrl = URL.createObjectURL(file);
-        return state.localObjectUrl;
-      }
-      if (record.blob) {
-        if (state.localObjectUrl) URL.revokeObjectURL(state.localObjectUrl);
-        state.localObjectUrl = URL.createObjectURL(record.blob);
-        return state.localObjectUrl;
-      }
-      return '';
-    } catch (e) {
-      return '';
-    }
-  }
-
-  async function syncMediaState(media) {
-    const vid = dom.presentationVideo;
-    if (!shouldShowMediaOnThisScreen(media)) {
-      if (dom.mediaOverlay.classList.contains('active')) {
-        dom.mediaOverlay.classList.remove('active');
-        vid.pause();
-        processPopupQueue();
-      }
-      return;
-    }
-
-    dom.mediaOverlay.classList.add('active');
-    const srcKey = `${media.sourceType}:${media.url || 'local'}`;
-    if (srcKey !== state.lastMediaSrcKey || !vid.src) {
-      state.lastMediaSrcKey = srcKey;
-      if (media.sourceType === 'online' && media.url) {
-        vid.src = media.url;
-        dom.mediaStatusHint.style.display = 'none';
-      } else {
-        const localUrl = await loadLocalMediaUrl();
-        if (localUrl) {
-          vid.src = localUrl;
-          dom.mediaStatusHint.style.display = 'none';
-        } else {
-          dom.mediaStatusHint.textContent = 'לא נמצא קובץ וידאו מקומי בדפדפן זה — יש לבחור קובץ בדשבורד או לעבור למצב Online';
-          dom.mediaStatusHint.style.display = 'block';
-          return;
-        }
-      }
-    }
-
-    vid.volume = normalizeVolume(media.volume);
-    vid.muted = Boolean(media.muted);
-
-    const serverNow = Date.now() + state.serverTimeOffsetMs;
-    let targetTime = Number(media.position) || 0;
-    if (media.playing && media.updatedAt) {
-      targetTime += Math.max(0, (serverNow - Number(media.updatedAt)) / 1000);
-    }
-
-    if (vid.readyState >= 1) {
-      const drift = Math.abs((vid.currentTime || 0) - targetTime);
-      const isNewCommand = (Number(media.commandId) || 0) !== state.lastMediaCommandId;
-      if (isNewCommand || drift > 2.2) {
-        const clampedTime = Number.isFinite(vid.duration)
-          ? Math.min(vid.duration, Math.max(0, targetTime))
-          : Math.max(0, targetTime);
-        vid.currentTime = clampedTime;
-      }
-    }
-    state.lastMediaCommandId = Number(media.commandId) || 0;
-
-    if (media.playing) {
-      if (vid.paused) {
-        vid.play().catch(() => {
-          vid.muted = true;
-          vid.play().catch(() => {});
-        });
-      }
-    } else {
-      if (!vid.paused) vid.pause();
-    }
+  function syncControlButtonsUI() {
+    dom.mainScreenToggleBtn.classList.toggle('viewer-mode', !state.isMainScreen);
+    dom.mainScreenLabel.textContent = state.isMainScreen ? 'מסך ראשי' : 'מסך צופה';
+    dom.soundIconOn.style.display = state.soundEnabled ? 'block' : 'none';
+    dom.soundIconOff.style.display = state.soundEnabled ? 'none' : 'block';
   }
 
   function applyData(data) {
@@ -1470,16 +1618,14 @@ const DinnerDisplay = (() => {
 
     animateTotalNumber(total);
     dom.pledgersCount.textContent = activePledgers.length.toLocaleString('he-IL');
-    dom.remainingGoalDisplay.textContent = formatILS(remaining);
-    dom.globalGoalDisplay.textContent = `${pct}% • יעד: ${formatILS(goal)}`;
+    dom.remainingGoalDisplay.textContent = Utils.formatILS(remaining);
+    dom.globalGoalDisplay.textContent = `${pct}% • יעד: ${Utils.formatILS(goal)}`;
     dom.progressBarFill.style.width = `${pct}%`;
 
     // Goal Breakthrough Celebration
     if (!state.initializedGoal) {
       state.initializedGoal = true;
-      if (goal > 0 && total >= goal) {
-        state.celebratedGoalValue = goal;
-      }
+      if (goal > 0 && total >= goal) state.celebratedGoalValue = goal;
     } else if (goal > 0 && total >= goal && state.celebratedGoalValue !== goal) {
       triggerGoalCelebration(goal);
     }
@@ -1488,7 +1634,7 @@ const DinnerDisplay = (() => {
     if (activePledgers.length > 0) {
       const top = activePledgers[0];
       dom.topDonorName.textContent = top.name;
-      dom.topDonorAmount.textContent = formatILS(top.pledged);
+      dom.topDonorAmount.textContent = Utils.formatILS(top.pledged);
       dom.topDonorNote.textContent = top.note || '';
     } else {
       dom.topDonorName.textContent = 'ממתין להתחייבות ראשונה';
@@ -1496,11 +1642,11 @@ const DinnerDisplay = (() => {
       dom.topDonorNote.textContent = '';
     }
 
-    // Latest Pledger (by updatedAt)
+    // Latest Pledger (Clean, No Label)
     if (activePledgers.length > 0) {
       const latest = [...activePledgers].sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))[0];
       dom.latestDonorName.textContent = latest.name;
-      dom.latestDonorAmount.textContent = formatILS(latest.pledged);
+      dom.latestDonorAmount.textContent = Utils.formatILS(latest.pledged);
       dom.latestDonorNote.textContent = latest.note || '';
     } else {
       dom.latestDonorName.textContent = '—';
@@ -1531,15 +1677,27 @@ const DinnerDisplay = (() => {
     dom.standbySubtitle.textContent = standby.subtitle || data.subtitle || '';
     dom.standbyOverlay.classList.toggle('active', Boolean(standby.active));
 
-    renderWings(activePledgers);
-    ingestPopups(data);
+    WallScroller.update(activePledgers);
+    PopupManager.ingest(data);
     updateCountdownDisplay();
-    syncMediaState(data.media || {});
+    MediaController.sync(data.media || {});
   }
 
+  /* ========================================================================
+     Network Polling (Overlap Guard + Timeout Protection)
+     ======================================================================== */
   async function fetchState() {
+    if (state.isFetching) return;
+    state.isFetching = true;
+
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), CONFIG.FETCH_TIMEOUT_MS) : null;
+
     try {
-      const res = await fetch(`${API_URL}?t=${Date.now()}`, { cache: 'no-store' });
+      const res = await fetch(`${CONFIG.API_URL}?t=${Date.now()}`, {
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+      });
       if (!res.ok) return;
       const json = await res.json();
       if (json && json.status === 'ok' && json.data) {
@@ -1548,9 +1706,17 @@ const DinnerDisplay = (() => {
         }
         applyData(json.data);
       }
-    } catch (e) {}
+    } catch (e) {
+      // Silent retry on next poll tick
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      state.isFetching = false;
+    }
   }
 
+  /* ========================================================================
+     Event Binding & Bootstrap
+     ======================================================================== */
   function showControlsTemporarily() {
     dom.floatingControls.classList.add('visible');
     if (state.hoverHideTimer) clearTimeout(state.hoverHideTimer);
@@ -1571,9 +1737,9 @@ const DinnerDisplay = (() => {
 
     dom.mainScreenToggleBtn.addEventListener('click', () => {
       state.isMainScreen = !state.isMainScreen;
-      dom.mainScreenToggleBtn.classList.toggle('viewer-mode', !state.isMainScreen);
-      dom.mainScreenLabel.textContent = state.isMainScreen ? 'מסך ראשי' : 'מסך צופה';
-      if (state.data) syncMediaState(state.data.media || {});
+      Utils.setStorageBool(CONFIG.LS_MAIN_SCREEN, state.isMainScreen);
+      syncControlButtonsUI();
+      if (state.data) MediaController.sync(state.data.media || {});
     });
 
     dom.fullscreenBtn.addEventListener('click', () => {
@@ -1586,61 +1752,22 @@ const DinnerDisplay = (() => {
 
     dom.soundToggleBtn.addEventListener('click', () => {
       state.soundEnabled = !state.soundEnabled;
-      dom.soundIconOn.style.display = state.soundEnabled ? 'block' : 'none';
-      dom.soundIconOff.style.display = state.soundEnabled ? 'none' : 'block';
+      Utils.setStorageBool(CONFIG.LS_SOUND, state.soundEnabled);
+      syncControlButtonsUI();
     });
 
-    dom.presentationVideo.addEventListener('loadedmetadata', () => {
-      const vw = dom.presentationVideo.videoWidth;
-      const vh = dom.presentationVideo.videoHeight;
-      if (vw && vh) {
-        dom.mediaGoldFrame.style.aspectRatio = `${vw} / ${vh}`;
-      }
-    });
-
-    if (state.mediaChannel) {
-      state.mediaChannel.onmessage = async (e) => {
-        const msg = e.data;
-        if (!msg) return;
-        if (msg.type === 'local_file_updated') {
-          state.lastMediaSrcKey = '';
-          if (state.data?.media?.active) syncMediaState(state.data.media);
-        } else if (msg.type === 'media_command' && msg.media) {
-          if (state.data) state.data.media = msg.media;
-          syncMediaState(msg.media);
-        } else if (msg.type === 'seek_absolute') {
-          dom.presentationVideo.currentTime = Math.max(0, Number(msg.time) || 0);
-        } else if (msg.type === 'volume_change') {
-          dom.presentationVideo.volume = normalizeVolume(msg.volume);
-          dom.presentationVideo.muted = Boolean(msg.muted);
-        } else if (msg.type === 'mute_toggle') {
-          dom.presentationVideo.muted = Boolean(msg.muted);
-        }
-      };
-
-      setInterval(() => {
-        if (dom.mediaOverlay.classList.contains('active') && state.isMainScreen) {
-          try {
-            state.mediaChannel.postMessage({
-              type: 'playback_telemetry',
-              currentTime: dom.presentationVideo.currentTime || 0,
-              duration: Number.isFinite(dom.presentationVideo.duration) ? dom.presentationVideo.duration : 0,
-              paused: dom.presentationVideo.paused
-            });
-          } catch (e) {}
-        }
-      }, 600);
-    }
+    MediaController.bind();
   }
 
   function init() {
     cacheDom();
+    syncControlButtonsUI();
     bindEvents();
     updateResponsiveLayout();
     fetchState();
-    setInterval(fetchState, 1200);
+    setInterval(fetchState, CONFIG.POLL_INTERVAL_MS);
     setInterval(updateCountdownDisplay, 500);
-    requestAnimationFrame(runAutoScroll);
+    WallScroller.start();
   }
 
   return { init };
