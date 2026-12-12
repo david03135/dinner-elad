@@ -628,21 +628,6 @@ body {
   pointer-events: none;
 }
 
-.logo-3d-stage {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-
-.logo-angle-layer {
-  grid-area: 1 / 1;
-  will-change: opacity;
-  backface-visibility: hidden;
-}
-
 .center-campaign-logo {
   width: auto;
   height: auto;
@@ -872,6 +857,23 @@ body {
     radial-gradient(ellipse at 50% 15%, rgba(255, 240, 184, 0.36) 0%, transparent 72%),
     linear-gradient(180deg, rgba(28, 52, 118, 0.98) 0%, rgba(7, 14, 36, 0.99) 100%);
   padding: 40px 50px;
+}
+
+.popup-brick-card.has-banner-image {
+  max-width: 960px;
+  padding: 22px 26px;
+}
+
+.popup-banner-image {
+  display: none;
+  max-width: 100%;
+  max-height: 62vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  margin: 0 auto 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
 }
 
 .popup-overlay.is-visible .popup-brick-card {
@@ -1112,11 +1114,7 @@ body {
 
       <div class="center-logo-stage">
         <div class="logo-radial-halo"></div>
-        <div class="logo-3d-stage" id="centerLogo3dStage">
-          <img id="centerCampaignLogo" class="center-campaign-logo logo-angle-layer" alt="לוגו הדינר">
-          <img id="centerCampaignLogoRight" class="center-campaign-logo logo-angle-layer" alt="לוגו זווית ימין" style="opacity:0;">
-          <img id="centerCampaignLogoLeft" class="center-campaign-logo logo-angle-layer" alt="לוגו זווית שמאל" style="opacity:0;">
-        </div>
+        <img id="centerCampaignLogo" class="center-campaign-logo" alt="לוגו הדינר">
         <div class="center-fallback-emblem" id="centerFallbackEmblem">
           <div class="fallback-title" id="eventTitle">קרן הבניין • והראנו בבנינו</div>
           <div class="fallback-sub" id="eventSubtitle">קהילת תורת חסד אלעד</div>
@@ -1143,11 +1141,7 @@ body {
 <div class="standby-overlay" id="standbyOverlay">
   <div class="standby-logo-wrap">
     <div class="logo-radial-halo" style="width:460px; height:460px;"></div>
-    <div class="logo-3d-stage" id="standbyLogo3dStage">
-      <img id="standbyLogo" class="standby-logo logo-angle-layer" alt="לוגו">
-      <img id="standbyLogoRight" class="standby-logo logo-angle-layer" alt="לוגו זווית ימין" style="opacity:0;">
-      <img id="standbyLogoLeft" class="standby-logo logo-angle-layer" alt="לוגו זווית שמאל" style="opacity:0;">
-    </div>
+    <img id="standbyLogo" class="standby-logo" alt="לוגו">
   </div>
   <div class="standby-title" id="standbyTitle">ברוכים הבאים</div>
   <div class="standby-subtitle" id="standbySubtitle">הדינר המרכזי יחל בעוד מספר רגעים</div>
@@ -1175,6 +1169,7 @@ body {
     <div class="brick-corners"></div>
     <img id="popupLogo" class="popup-logo" alt="לוגו">
     <div class="popup-badge" id="popupBadge">התחייבות חדשה לבניין!</div>
+    <img id="popupBannerImage" class="popup-banner-image" alt="כרזת אווירה">
     <div class="popup-title" id="popupTitle"></div>
     <div class="popup-amount" id="popupAmount"></div>
     <div class="popup-note" id="popupNote"></div>
@@ -1219,9 +1214,6 @@ const DisplayApp = (() => {
     controlsHideTimer: null,
     lastRenderedHash: '',
     appliedLogoUrl: '',
-    appliedLogoRightUrl: '',
-    appliedLogoLeftUrl: '',
-    logoLoaded: { front: false, right: false, left: false },
     activeAccentHex: '#d4af37',
     appliedFontHash: '',
     audioCtx: null,
@@ -1268,14 +1260,12 @@ const DisplayApp = (() => {
       'globalGoalDisplay', 'countdownBar', 'countdownLabel', 'countdownClock',
       'wallArena', 'rightWingViewport', 'rightWingTrack',
       'leftWingViewport', 'leftWingTrack', 'rank1Name', 'rank1Amount',
-      'rank1Note', 'centerLogo3dStage', 'centerCampaignLogo', 'centerCampaignLogoRight',
-      'centerCampaignLogoLeft', 'centerFallbackEmblem', 'eventTitle',
+      'rank1Note', 'centerCampaignLogo', 'centerFallbackEmblem', 'eventTitle',
       'eventSubtitle', 'pledgersCount', 'remainingGoalDisplay',
       'latestDonorDock', 'latestDonorName', 'latestDonorAmount', 'latestDonorNote',
-      'standbyOverlay', 'standbyLogo3dStage', 'standbyLogo', 'standbyLogoRight',
-      'standbyLogoLeft', 'standbyTitle', 'standbySubtitle',
+      'standbyOverlay', 'standbyLogo', 'standbyTitle', 'standbySubtitle',
       'goalCelebrationBanner', 'confettiCanvas', 'popupOverlay', 'popupBrickCard',
-      'popupLogo', 'popupBadge', 'popupTitle', 'popupAmount', 'popupNote',
+      'popupLogo', 'popupBadge', 'popupBannerImage', 'popupTitle', 'popupAmount', 'popupNote',
       'customFontStyle', 'mediaStageOverlay', 'mediaOrnateFrame', 'presentationVideo'
     ].forEach(id => {
       dom[id] = document.getElementById(id);
@@ -1550,86 +1540,12 @@ const DisplayApp = (() => {
         }
       });
     }
-    updateLogo3DAnimation(now);
     requestAnimationFrame(animateWings);
-  }
-
-  function smoothstep(edge0, edge1, x) {
-    const u = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-    return u * u * (3 - 2 * u);
-  }
-
-  function applyStage3DFrame(stageEl, frontEl, rightEl, leftEl, transformStr, frontOp, rightOp, leftOp) {
-    if (!stageEl) return;
-    stageEl.style.transform = transformStr;
-    if (frontEl) frontEl.style.opacity = frontOp;
-    if (rightEl) rightEl.style.opacity = rightOp;
-    if (leftEl) leftEl.style.opacity = leftOp;
-  }
-
-  function updateLogo3DAnimation(now) {
-    const hasSide = state.logoLoaded.front && (state.logoLoaded.right || state.logoLoaded.left);
-    if (!hasSide || document.hidden) {
-      applyStage3DFrame(dom.centerLogo3dStage, dom.centerCampaignLogo, dom.centerCampaignLogoRight, dom.centerCampaignLogoLeft, '', '1', '0', '0');
-      applyStage3DFrame(dom.standbyLogo3dStage, dom.standbyLogo, dom.standbyLogoRight, dom.standbyLogoLeft, '', '1', '0', '0');
-      return;
-    }
-
-    const t = now / 1000;
-    const omega = (Math.PI * 2) / 7.5;
-    const phase = Math.sin(t * omega);
-    const rotateY = phase * 20;
-    const floatY = Math.sin(t * omega * 2) * 4;
-    const transformStr = `perspective(1100px) translateY(${floatY.toFixed(2)}px) rotateY(${rotateY.toFixed(2)}deg)`;
-
-    let frontOp = 1;
-    let rightOp = 0;
-    let leftOp = 0;
-
-    if (phase >= 0 && state.logoLoaded.right) {
-      rightOp = smoothstep(0.18, 0.78, phase);
-      frontOp = 1 - rightOp;
-    } else if (phase < 0 && state.logoLoaded.left) {
-      leftOp = smoothstep(0.18, 0.78, -phase);
-      frontOp = 1 - leftOp;
-    }
-
-    const fStr = frontOp.toFixed(3);
-    const rStr = rightOp.toFixed(3);
-    const lStr = leftOp.toFixed(3);
-
-    applyStage3DFrame(dom.centerLogo3dStage, dom.centerCampaignLogo, dom.centerCampaignLogoRight, dom.centerCampaignLogoLeft, transformStr, fStr, rStr, lStr);
-    applyStage3DFrame(dom.standbyLogo3dStage, dom.standbyLogo, dom.standbyLogoRight, dom.standbyLogoLeft, transformStr, fStr, rStr, lStr);
   }
 
   /* ========================================================================
      Branding, Fonts, Chime & Confetti
      ======================================================================== */
-  function syncSideLogoAngle(angleKey, url, stateKey, centerEl, standbyEl) {
-    if (url === state[stateKey]) return;
-    state[stateKey] = url;
-    state.logoLoaded[angleKey] = false;
-    if (url) {
-      centerEl.onerror = () => {
-        state.logoLoaded[angleKey] = false;
-        centerEl.style.display = 'none';
-        standbyEl.style.display = 'none';
-      };
-      centerEl.onload = () => {
-        state.logoLoaded[angleKey] = true;
-        centerEl.style.display = 'block';
-        standbyEl.style.display = 'block';
-      };
-      centerEl.src = url;
-      standbyEl.src = url;
-    } else {
-      centerEl.removeAttribute('src');
-      centerEl.style.display = 'none';
-      standbyEl.removeAttribute('src');
-      standbyEl.style.display = 'none';
-    }
-  }
-
   function applyBranding(data) {
     const primary = data.primaryColor || '#0b142e';
     const accent = data.accentColor || '#e2be65';
@@ -1654,17 +1570,14 @@ const DisplayApp = (() => {
     const logoUrl = data.logoUrl || '';
     if (logoUrl !== state.appliedLogoUrl) {
       state.appliedLogoUrl = logoUrl;
-      state.logoLoaded.front = false;
       if (logoUrl) {
         dom.centerCampaignLogo.onerror = () => {
-          state.logoLoaded.front = false;
           dom.centerCampaignLogo.style.display = 'none';
           dom.centerFallbackEmblem.style.display = 'block';
           dom.popupLogo.style.display = 'none';
           dom.standbyLogo.style.display = 'none';
         };
         dom.centerCampaignLogo.onload = () => {
-          state.logoLoaded.front = true;
           dom.centerCampaignLogo.style.display = 'block';
           dom.centerFallbackEmblem.style.display = 'none';
           dom.standbyLogo.style.display = 'block';
@@ -1685,9 +1598,6 @@ const DisplayApp = (() => {
         dom.standbyLogo.style.display = 'none';
       }
     }
-
-    syncSideLogoAngle('right', data.logoRightUrl || '', 'appliedLogoRightUrl', dom.centerCampaignLogoRight, dom.standbyLogoRight);
-    syncSideLogoAngle('left', data.logoLeftUrl || '', 'appliedLogoLeftUrl', dom.centerCampaignLogoLeft, dom.standbyLogoLeft);
 
     if (data.bgUrl) {
       dom.customBgLayer.style.backgroundImage = `url("${data.bgUrl}")`;
@@ -1864,6 +1774,7 @@ const DisplayApp = (() => {
         title: item.title,
         amount: 0,
         note: item.subtitle || '',
+        imageUrl: item.imageUrl || '',
         duration: Number(item.duration) || 8,
         timestamp: Math.floor(Date.now() / 1000)
       });
@@ -1996,15 +1907,29 @@ const DisplayApp = (() => {
     card.style.transform = '';
     card.style.opacity = '';
 
+    const bannerImgUrl = popup.type === 'banner' ? String(popup.imageUrl || '').trim() : '';
+    card.classList.toggle('has-banner-image', Boolean(bannerImgUrl));
+    if (bannerImgUrl) {
+      dom.popupBannerImage.src = bannerImgUrl;
+      dom.popupBannerImage.style.display = 'block';
+    } else {
+      dom.popupBannerImage.removeAttribute('src');
+      dom.popupBannerImage.style.display = 'none';
+    }
+
     if (popup.type === 'banner') {
       dom.popupBadge.textContent = popup.badge || 'כרזת אווירה';
+      dom.popupBadge.style.display = bannerImgUrl ? 'none' : 'inline-flex';
     } else if (popup.type === 'custom') {
       dom.popupBadge.textContent = 'הודעה מיוחדת';
+      dom.popupBadge.style.display = 'inline-flex';
     } else {
       dom.popupBadge.textContent = 'התחייבות חדשה לבניין!';
+      dom.popupBadge.style.display = 'inline-flex';
     }
 
     dom.popupTitle.textContent = popup.title || '';
+    dom.popupTitle.style.display = (bannerImgUrl && popup.title === 'כרזת אווירה') ? 'none' : 'block';
 
     if (popup.amount && popup.amount > 0) {
       dom.popupAmount.style.display = 'block';
@@ -2040,7 +1965,9 @@ const DisplayApp = (() => {
       } else {
         dom.popupOverlay.classList.remove('is-visible');
         setTimeout(() => {
-          card.classList.remove('is-atmosphere');
+          card.classList.remove('is-atmosphere', 'has-banner-image');
+          dom.popupBannerImage.removeAttribute('src');
+          dom.popupBannerImage.style.display = 'none';
           state.popupActive = false;
           state.activePopupType = '';
           setTimeout(processPopupQueue, 250);

@@ -8,7 +8,7 @@
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Password, X-File-Name, X-Action, X-Font-Target, X-Logo-Angle',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Password, X-File-Name, X-Action, X-Font-Target',
   'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0'
 };
 
@@ -64,6 +64,19 @@ const UPLOAD_PROFILES = {
       mov: 'video/quicktime',
       m4v: 'video/x-m4v'
     }
+  },
+  upload_banner_binary: {
+    allowedExt: ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'],
+    defaultName: 'banner.png',
+    errorExt: 'פורמט תמונה לא נתמך לכרזה (מותרים: PNG, JPG, WEBP, SVG, GIF)',
+    mimeMap: {
+      png: 'image/png',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      webp: 'image/webp',
+      svg: 'image/svg+xml',
+      gif: 'image/gif'
+    }
   }
 };
 
@@ -91,9 +104,11 @@ function createDefaultPopup() {
   return {
     id: 0,
     type: 'pledge',
+    badge: '',
     title: '',
     amount: 0,
     note: '',
+    imageUrl: '',
     duration: 7,
     timestamp: 0
   };
@@ -127,6 +142,7 @@ function createDefaultBanners() {
         badge: 'כרזת אווירה',
         title: 'יחד בונים את בית המדרש!',
         subtitle: 'כל שותפות מקרבת אותנו אל היעד הגדול',
+        imageUrl: '',
         duration: 8
       }
     ]
@@ -140,8 +156,6 @@ function createDefaultData() {
     globalGoal: 1000000,
     highAmountThreshold: 25000,
     logoUrl: '',
-    logoRightUrl: '',
-    logoLeftUrl: '',
     bgUrl: '',
     fontDataUrl: '',
     headingFontFamily: 'Heebo',
@@ -279,16 +293,16 @@ async function saveData(env, data) {
   }
 }
 
-async function removeOldLogos(bucket, prefix = 'logo') {
+async function removeOldLogos(bucket) {
   if (!bucket) return;
   const exts = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'];
-  await Promise.all(exts.map(ext => bucket.delete(`${prefix}.${ext}`).catch(() => {})));
+  await Promise.all(exts.map(ext => bucket.delete(`logo.${ext}`).catch(() => {})));
 }
 
 /* ==========================================================================
    Audit, Popup & Undo Services
    ========================================================================== */
-function buildPopup(type, title, amount, note, duration = 7, badge = '') {
+function buildPopup(type, title, amount, note, duration = 7, badge = '', imageUrl = '') {
   return {
     id: Date.now() + Math.floor(Math.random() * 1000),
     type,
@@ -296,6 +310,7 @@ function buildPopup(type, title, amount, note, duration = 7, badge = '') {
     title: String(title || '').trim(),
     amount: Math.max(0, Number(amount) || 0),
     note: String(note || '').trim(),
+    imageUrl: String(imageUrl || '').trim(),
     duration: clamp(duration, 3, 45, 7),
     timestamp: Math.floor(Date.now() / 1000)
   };
@@ -420,20 +435,15 @@ async function handleBinaryUpload(headerAction, request, env, adminPass) {
   const contentType = request.headers.get('content-type') || profile.mimeMap[ext] || 'application/octet-stream';
   const adminActor = { role: 'admin', username: 'admin', displayName: 'מנהל ראשי' };
   const fontTarget = request.headers.get('x-font-target') === 'donor' ? 'donor' : 'heading';
-  const rawAngle = request.headers.get('x-logo-angle');
-  const logoAngle = (rawAngle === 'right' || rawAngle === 'left') ? rawAngle : 'front';
-  const logoAngleMeta = {
-    front: { prefix: 'logo', field: 'logoUrl', label: 'חזית' },
-    right: { prefix: 'logo_right', field: 'logoRightUrl', label: 'מוטה לימין' },
-    left: { prefix: 'logo_left', field: 'logoLeftUrl', label: 'מוטה לשמאל' }
-  }[logoAngle];
 
   let objectKey = '';
   if (headerAction === 'upload_logo_binary') {
-    await removeOldLogos(bucket, logoAngleMeta.prefix);
-    objectKey = `${logoAngleMeta.prefix}.${ext}`;
+    await removeOldLogos(bucket);
+    objectKey = `logo.${ext}`;
   } else if (headerAction === 'upload_font_binary') {
     objectKey = `font_${fontTarget}.${ext}`;
+  } else if (headerAction === 'upload_banner_binary') {
+    objectKey = `banners/banner_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
   } else {
     objectKey = `presentation.${ext}`;
   }
@@ -453,10 +463,10 @@ async function handleBinaryUpload(headerAction, request, env, adminPass) {
   const fullUrl = `${publicBase}/${objectKey}?v=${Date.now()}`;
 
   if (headerAction === 'upload_logo_binary') {
-    data[logoAngleMeta.field] = fullUrl;
-    addLog(data, adminActor, 'settings', 'upload_logo', `הועלה לוגו (${logoAngleMeta.label}): ${rawName}`);
+    data.logoUrl = fullUrl;
+    addLog(data, adminActor, 'settings', 'upload_logo', `הועלה לוגו חדש (${rawName})`);
     await saveData(env, data);
-    return jsonResponse({ status: 'ok', logoUrl: fullUrl, angle: logoAngle, size: putResult.size, data });
+    return jsonResponse({ status: 'ok', logoUrl: fullUrl, size: putResult.size, data });
   }
 
   if (headerAction === 'upload_font_binary') {
@@ -465,6 +475,31 @@ async function handleBinaryUpload(headerAction, request, env, adminPass) {
     addLog(data, adminActor, 'settings', 'upload_font', `הועלה פונט מותאם (${fontTarget === 'donor' ? 'מתרימים' : 'כותרות'}): ${rawName}`);
     await saveData(env, data);
     return jsonResponse({ status: 'ok', fontUrl: fullUrl, target: fontTarget, size: putResult.size, data });
+  }
+
+  if (headerAction === 'upload_banner_binary') {
+    const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
+    if (!Array.isArray(bannersCfg.items)) bannersCfg.items = [];
+    if (bannersCfg.items.length >= LIMITS.MAX_BANNERS) {
+      return errorResponse('הגעת למקסימום הכרזות המותר', 400);
+    }
+    const cleanTitle = decodeURIComponent(request.headers.get('x-banner-title') || '').trim() || rawName.replace(/\.[^.]+$/, '');
+    const cleanSubtitle = decodeURIComponent(request.headers.get('x-banner-subtitle') || '').trim();
+    const cleanBadge = decodeURIComponent(request.headers.get('x-banner-badge') || '').trim() || 'כרזת אווירה';
+    const duration = clamp(request.headers.get('x-banner-duration'), 3, 45, 8);
+
+    bannersCfg.items.push({
+      id: `bnr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      badge: cleanBadge,
+      title: cleanTitle,
+      subtitle: cleanSubtitle,
+      imageUrl: fullUrl,
+      duration
+    });
+    data.banners = bannersCfg;
+    addLog(data, adminActor, 'popup', 'upload_banner', `הועלתה כרזת אווירה מקובץ (${rawName})`);
+    await saveData(env, data);
+    return jsonResponse({ status: 'ok', bannerUrl: fullUrl, size: putResult.size, data });
   }
 
   data.media = {
@@ -494,22 +529,10 @@ const ACTION_HANDLERS = {
   },
 
   async update_settings({ req, env, data, authUser }) {
-    const prevSnapshot = {
-      title: data.title,
-      subtitle: data.subtitle,
-      globalGoal: data.globalGoal,
-      highAmountThreshold: data.highAmountThreshold,
-      logoUrl: data.logoUrl,
-      bgUrl: data.bgUrl,
-      fontDataUrl: data.fontDataUrl,
-      headingFontFamily: data.headingFontFamily,
-      headingFontUrl: data.headingFontUrl,
-      donorFontFamily: data.donorFontFamily,
-      donorFontUrl: data.donorFontUrl,
-      cardOpacity: data.cardOpacity,
-      primaryColor: data.primaryColor,
-      accentColor: data.accentColor
-    };
+    const prevSnapshot = {};
+    SETTINGS_SNAPSHOT_KEYS.forEach(k => {
+      prevSnapshot[k] = data[k];
+    });
 
     if (req.title !== undefined) data.title = String(req.title).trim();
     if (req.subtitle !== undefined) data.subtitle = String(req.subtitle).trim();
@@ -518,14 +541,13 @@ const ACTION_HANDLERS = {
       data.highAmountThreshold = Math.max(LIMITS.MIN_HIGH_THRESHOLD, Number(req.highAmountThreshold) || 25000);
     }
 
-    ['logoUrl', 'logoRightUrl', 'logoLeftUrl', 'bgUrl', 'fontDataUrl', 'headingFontFamily', 'headingFontUrl', 'donorFontFamily', 'donorFontUrl'].forEach(field => {
+    ['logoUrl', 'bgUrl', 'fontDataUrl', 'headingFontFamily', 'headingFontUrl', 'donorFontFamily', 'donorFontUrl'].forEach(field => {
       if (req[field] !== undefined) data[field] = String(req[field]).trim();
     });
 
-    const bucket = env['dinner-assets'];
-    if (req.logoUrl !== undefined && data.logoUrl === '') await removeOldLogos(bucket, 'logo');
-    if (req.logoRightUrl !== undefined && data.logoRightUrl === '') await removeOldLogos(bucket, 'logo_right');
-    if (req.logoLeftUrl !== undefined && data.logoLeftUrl === '') await removeOldLogos(bucket, 'logo_left');
+    if (data.logoUrl === '') {
+      await removeOldLogos(env['dinner-assets']);
+    }
 
     if (req.cardOpacity !== undefined) {
       data.cardOpacity = clamp(req.cardOpacity, 0, 100, 82);
@@ -572,15 +594,17 @@ const ACTION_HANDLERS = {
       const title = String(req.title || '').trim();
       const subtitle = String(req.subtitle || '').trim();
       const badge = String(req.badge || 'כרזת אווירה').trim();
+      const imageUrl = String(req.imageUrl || '').trim();
       const duration = clamp(req.duration, 3, 45, 8);
-      if (!title) return errorResponse('חובה להזין כותרת לכרזת האווירה', 400);
+      if (!title && !imageUrl) return errorResponse('חובה להזין כותרת או קובץ תמונה לכרזת האווירה', 400);
       if (current.items.length >= LIMITS.MAX_BANNERS) return errorResponse('הגעת למקסימום הכרזות המותר', 400);
 
       current.items.push({
         id: `bnr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         badge,
-        title,
+        title: title || 'כרזת אווירה',
         subtitle,
+        imageUrl,
         duration
       });
       addLog(
@@ -588,7 +612,7 @@ const ACTION_HANDLERS = {
         authUser,
         'popup',
         'add_banner',
-        `נוספה כרזת אווירה חדשה: "${title}"`,
+        `נוספה כרזת אווירה חדשה: "${title || 'כרזת תמונה'}"`,
         { type: 'banners_snapshot', banners: prevBanners }
       );
     } else if (bannerAction === 'delete_item') {
@@ -637,7 +661,8 @@ const ACTION_HANDLERS = {
       0,
       chosen.subtitle || '',
       chosen.duration || 8,
-      chosen.badge || 'כרזת אווירה'
+      chosen.badge || 'כרזת אווירה',
+      chosen.imageUrl || ''
     );
     pushPopup(data, pop);
     addLog(data, authUser, 'popup', 'trigger_banner', `שוגרה כרזת אווירה: "${chosen.title}"`);

@@ -530,45 +530,6 @@ th {
   margin-bottom: 14px;
 }
 
-.logo-angles-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 8px;
-  margin-bottom: 14px;
-}
-
-@media (max-width: 980px) {
-  .logo-angles-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.logo-angle-card {
-  background: rgba(8, 16, 38, 0.65);
-  border: 1px dashed rgba(212, 175, 55, 0.42);
-  border-radius: 12px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.logo-angle-title {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.94rem;
-  font-weight: 800;
-  color: var(--gold-light);
-}
-
-.logo-angle-title svg {
-  width: 17px;
-  height: 17px;
-  flex-shrink: 0;
-}
-
 .media-transport {
   display: flex;
   flex-wrap: wrap;
@@ -870,80 +831,97 @@ th {
 
   <!-- TAB 2: Popups, Atmosphere Banners, Timer & Standby -->
   <section id="popupTab" class="tab-panel">
-    <!-- Atmosphere Banners Management Card -->
-    <div class="card">
-      <h2>
-        <span>כרזות אווירה מחזוריות ומתפרצות למסך הראשי</span>
-        <span id="bannersAutoStatusBadge" style="font-size:0.84rem; color:var(--muted);">הפעלה אוטומטית: כבויה</span>
-      </h2>
+    <div class="sub-tabs" id="popupSubTabs">
+      <button type="button" class="sub-tab-btn active" data-subtab="subTabBanners">כרזות אווירה (טקסט וקובץ)</button>
+      <button type="button" class="sub-tab-btn" data-subtab="subTabFreePopup">פופ-אפ / הודעה חופשית</button>
+      <button type="button" class="sub-tab-btn" data-subtab="subTabTimer">טיימר בונוס (Countdown)</button>
+      <button type="button" class="sub-tab-btn" data-subtab="subTabStandby">מצב המתנה / מסך פתיחה</button>
+    </div>
 
-      <div class="grid-2" style="margin-bottom:14px;">
-        <div class="upload-zone" style="margin-bottom:0;">
-          <strong style="color:var(--gold-light); display:block; margin-bottom:10px;">הגדרות תזמון והתנהגות בזמן תרומה</strong>
-          <label class="checkbox-row" style="margin-top:0;">
-            <input type="checkbox" id="bannersAutoEnabled">
-            <span>הפעל הקפצת כרזות אווירה אוטומטית כל מספר דקות</span>
-          </label>
-          <div class="form-group">
-            <label>תדירות הופעה אוטומטית (בדקות)</label>
-            <input type="number" id="bannersIntervalMin" value="5" min="1" max="60">
+    <!-- Sub-tab 2.1: Atmosphere Banners -->
+    <div id="subTabBanners" class="sub-panel active">
+      <div class="card">
+        <h2>
+          <span>כרזות אווירה מחזוריות ומתפרצות למסך הראשי</span>
+          <span id="bannersAutoStatusBadge" style="font-size:0.84rem; color:var(--muted);">הפעלה אוטומטית: כבויה</span>
+        </h2>
+
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div class="upload-zone" style="margin-bottom:0;">
+            <strong style="color:var(--gold-light); display:block; margin-bottom:10px;">הגדרות תזמון והתנהגות בזמן תרומה</strong>
+            <label class="checkbox-row" style="margin-top:0;">
+              <input type="checkbox" id="bannersAutoEnabled">
+              <span>הפעל הקפצת כרזות אווירה אוטומטית כל מספר דקות</span>
+            </label>
+            <div class="form-group">
+              <label>תדירות הופעה אוטומטית (בדקות)</label>
+              <input type="number" id="bannersIntervalMin" value="5" min="1" max="60">
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="bannersPlayFullOnPledge">
+              <span>הצג כרזות אווירה במלואן (אם לא מסומן — תרומה חדשה מחליפה מיד את הכרזה)</span>
+            </label>
+            <div>
+              <button type="button" class="btn btn-gold btn-sm" id="saveBannerSettingsBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>שמור הגדרות כרזות</span>
+              </button>
+            </div>
           </div>
-          <label class="checkbox-row">
-            <input type="checkbox" id="bannersPlayFullOnPledge">
-            <span>הצג כרזות אווירה במלואן (אם לא מסומן — תרומה חדשה מחליפה מיד את הכרזה)</span>
-          </label>
-          <div>
-            <button type="button" class="btn btn-gold btn-sm" id="saveBannerSettingsBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-              <span>שמור הגדרות כרזות</span>
-            </button>
+
+          <div class="upload-zone" style="margin-bottom:0;">
+            <strong style="color:var(--gold-light); display:block; margin-bottom:10px;">הוספת כרזת אווירה חדשה (טקסט או קובץ תמונה)</strong>
+            <div class="row-inputs">
+              <div class="form-group">
+                <label>תגית עליונה (Badge)</label>
+                <input type="text" id="newBannerBadge" value="כרזת אווירה" placeholder="לדוגמה: שותפים לדרך">
+              </div>
+              <div class="form-group">
+                <label>משך הצגה (שניות)</label>
+                <input type="number" id="newBannerDuration" value="8" min="3" max="45">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>כותרת ראשית של הכרזה (אופציונלי אם מעלים קובץ תמונה)</label>
+              <input type="text" id="newBannerTitle" placeholder="לדוגמה: יחד בונים את היכל התורה!">
+            </div>
+            <div class="form-group">
+              <label>שורת משנה / מסר מעורר השראה</label>
+              <input type="text" id="newBannerSubtitle" placeholder="לדוגמה: כל לב שותף בבניין הגדול">
+            </div>
+            <input type="file" id="bannerFileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" style="display:none;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-gold btn-sm" id="addBannerBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>הוסף כרזת טקסט</span>
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="triggerBannerFileBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>העלה כרזה מקובץ תמונה</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        <div class="upload-zone" style="margin-bottom:0;">
-          <strong style="color:var(--gold-light); display:block; margin-bottom:10px;">הוספת כרזת אווירה חדשה למאגר</strong>
-          <div class="row-inputs">
-            <div class="form-group">
-              <label>תגית עליונה (Badge)</label>
-              <input type="text" id="newBannerBadge" value="כרזת אווירה" placeholder="לדוגמה: שותפים לדרך">
-            </div>
-            <div class="form-group">
-              <label>משך הצגה (שניות)</label>
-              <input type="number" id="newBannerDuration" value="8" min="3" max="45">
-            </div>
-          </div>
-          <div class="form-group">
-            <label>כותרת ראשית של הכרזה *</label>
-            <input type="text" id="newBannerTitle" placeholder="לדוגמה: יחד בונים את היכל התורה!">
-          </div>
-          <div class="form-group">
-            <label>שורת משנה / מסר מעורר השראה</label>
-            <input type="text" id="newBannerSubtitle" placeholder="לדוגמה: כל לב שותף בבניין הגדול">
-          </div>
-          <button type="button" class="btn btn-outline btn-sm" id="addBannerBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>הוסף כרזה למאגר</span>
-          </button>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>תצוגה / תגית</th>
+                <th>כותרת הכרזה</th>
+                <th>תת-כותרת</th>
+                <th>משך</th>
+                <th>פעולות</th>
+              </tr>
+            </thead>
+            <tbody id="bannersTableBody"></tbody>
+          </table>
         </div>
-      </div>
-
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>תגית</th>
-              <th>כותרת הכרזה</th>
-              <th>תת-כותרת</th>
-              <th>משך</th>
-              <th>פעולות</th>
-            </tr>
-          </thead>
-          <tbody id="bannersTableBody"></tbody>
-        </table>
       </div>
     </div>
 
-    <div class="grid-2">
+    <!-- Sub-tab 2.2: Free Popup -->
+    <div id="subTabFreePopup" class="sub-panel">
       <div class="card">
         <h2>שיגור הודעה כללית / פופ-אפ חופשי למסך הראשי</h2>
         <div class="form-group">
@@ -969,60 +947,64 @@ th {
           <span>שגר הודעה למסך הראשי כעת</span>
         </button>
       </div>
+    </div>
 
-      <div style="display:flex; flex-direction:column; gap:18px;">
-        <div class="card">
-          <h2>
-            <span>שעון עצר / טיימר לבונוס (Countdown)</span>
-            <span id="timerStatusBadge" style="font-size:0.84rem; color:var(--muted);">כבוי</span>
-          </h2>
-          <div class="row-inputs">
-            <div class="form-group">
-              <label>כותרת הטיימר על המסך</label>
-              <input type="text" id="timerLabelInput" value="שעת ההכפלה" placeholder="לדוגמה: שעת ההכפלה / יעד ביניים">
-            </div>
-            <div class="form-group">
-              <label>משך זמן בדקות</label>
-              <input type="number" id="timerMinutesInput" value="15" min="1" max="360">
-            </div>
+    <!-- Sub-tab 2.3: Bonus Timer -->
+    <div id="subTabTimer" class="sub-panel">
+      <div class="card">
+        <h2>
+          <span>שעון עצר / טיימר לבונוס (Countdown)</span>
+          <span id="timerStatusBadge" style="font-size:0.84rem; color:var(--muted);">כבוי</span>
+        </h2>
+        <div class="row-inputs">
+          <div class="form-group">
+            <label>כותרת הטיימר על המסך</label>
+            <input type="text" id="timerLabelInput" value="שעת ההכפלה" placeholder="לדוגמה: שעת ההכפלה / יעד ביניים">
           </div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-gold" id="startTimerBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
-              <span>הפעל טיימר על המסך</span>
-            </button>
-            <button type="button" class="btn btn-danger" id="stopTimerBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
-              <span>עצור והסתר טיימר</span>
-            </button>
+          <div class="form-group">
+            <label>משך זמן בדקות</label>
+            <input type="number" id="timerMinutesInput" value="15" min="1" max="360">
           </div>
         </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-gold" id="startTimerBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
+            <span>הפעל טיימר על המסך</span>
+          </button>
+          <button type="button" class="btn btn-danger" id="stopTimerBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            <span>עצור והסתר טיימר</span>
+          </button>
+        </div>
+      </div>
+    </div>
 
-        <div class="card">
-          <h2>
-            <span>מצב המתנה / מסך פתיחה (Standby)</span>
-            <span id="standbyStatusBadge" style="font-size:0.84rem; color:var(--muted);">כבוי</span>
-          </h2>
-          <div class="row-inputs">
-            <div class="form-group">
-              <label>כותרת פתיחה</label>
-              <input type="text" id="standbyTitleInput" value="ברוכים הבאים">
-            </div>
-            <div class="form-group">
-              <label>כותרת משנה</label>
-              <input type="text" id="standbySubtitleInput" value="הדינר המרכזי יחל בעוד מספר רגעים">
-            </div>
+    <!-- Sub-tab 2.4: Standby Screen -->
+    <div id="subTabStandby" class="sub-panel">
+      <div class="card">
+        <h2>
+          <span>מצב המתנה / מסך פתיחה (Standby)</span>
+          <span id="standbyStatusBadge" style="font-size:0.84rem; color:var(--muted);">כבוי</span>
+        </h2>
+        <div class="row-inputs">
+          <div class="form-group">
+            <label>כותרת פתיחה</label>
+            <input type="text" id="standbyTitleInput" value="ברוכים הבאים">
           </div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-gold" id="enableStandbyBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-              <span>הפעל מסך המתנה (הסתר לבנים)</span>
-            </button>
-            <button type="button" class="btn btn-outline" id="disableStandbyBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-              <span>כבה וחזור ללוח התורמים</span>
-            </button>
+          <div class="form-group">
+            <label>כותרת משנה</label>
+            <input type="text" id="standbySubtitleInput" value="הדינר המרכזי יחל בעוד מספר רגעים">
           </div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-gold" id="enableStandbyBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <span>הפעל מסך המתנה (הסתר לבנים)</span>
+          </button>
+          <button type="button" class="btn btn-outline" id="disableStandbyBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            <span>כבה וחזור ללוח התורמים</span>
+          </button>
         </div>
       </div>
     </div>
@@ -1173,7 +1155,10 @@ th {
         <div class="upload-zone" style="margin-top:8px;">
           <input type="file" id="logoFileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" style="display:none;">
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-            <button type="button" class="btn btn-outline" id="triggerLogoBtn">העלה קובץ לוגו לענן (PNG/SVG/WebP)</button>
+            <button type="button" class="btn btn-outline" id="triggerLogoBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>העלה קובץ לוגו לענן (PNG/SVG/WebP)</span>
+            </button>
             <button type="button" class="btn btn-danger btn-sm" id="clearLogoBtn">הסר לוגו</button>
           </div>
           <div class="form-group" style="margin-bottom:8px;">
@@ -1617,7 +1602,7 @@ const AdminApp = (() => {
     [
       'loginBox', 'loginUser', 'loginPass', 'loginSubmitBtn', 'loginErr', 'adminApp',
       'connStatusPill', 'connStatusText', 'topbarTimerPill', 'topbarTimerText',
-      'userRoleBadge', 'logoutBtn', 'liveSummaryBadge', 'navTabs', 'settingsSubTabs',
+      'userRoleBadge', 'logoutBtn', 'liveSummaryBadge', 'navTabs', 'popupSubTabs', 'settingsSubTabs',
       'quickBannerSelect', 'quickTriggerBannerBtn',
       'undoLastBtn', 'fastCodeInput', 'fastCodeStatus', 'searchFundraiserInput',
       'pledgeSelect', 'pledgeMode', 'pledgeAmount', 'pledgeNote', 'pledgeTriggerPopup',
@@ -1627,7 +1612,7 @@ const AdminApp = (() => {
       'bannersAutoStatusBadge', 'bannersAutoEnabled', 'bannersIntervalMin',
       'bannersPlayFullOnPledge', 'saveBannerSettingsBtn', 'newBannerBadge',
       'newBannerDuration', 'newBannerTitle', 'newBannerSubtitle', 'addBannerBtn',
-      'bannersTableBody',
+      'bannerFileInput', 'triggerBannerFileBtn', 'bannersTableBody',
       'popTitle', 'popAmount', 'popDuration', 'popNote', 'sendPopupBtn',
       'timerStatusBadge', 'timerLabelInput', 'timerMinutesInput', 'startTimerBtn', 'stopTimerBtn',
       'standbyStatusBadge', 'standbyTitleInput', 'standbySubtitleInput', 'enableStandbyBtn', 'disableStandbyBtn',
@@ -1642,10 +1627,6 @@ const AdminApp = (() => {
       'setPrimaryColor', 'resetPrimaryBtn', 'setAccentColor', 'resetAccentBtn',
       'logoFileInput', 'triggerLogoBtn', 'clearLogoBtn', 'setLogoUrl',
       'openLogoUrlBtn', 'logoPreviewWrap', 'logoPreviewImg', 'logoPreviewStatus',
-      'logoRightFileInput', 'triggerLogoRightBtn', 'clearLogoRightBtn', 'setLogoRightUrl',
-      'openLogoRightUrlBtn', 'logoRightPreviewWrap', 'logoRightPreviewImg', 'logoRightPreviewStatus',
-      'logoLeftFileInput', 'triggerLogoLeftBtn', 'clearLogoLeftBtn', 'setLogoLeftUrl',
-      'openLogoLeftUrlBtn', 'logoLeftPreviewWrap', 'logoLeftPreviewImg', 'logoLeftPreviewStatus',
       'saveSettingsBtn', 'setHeadingFontFamily', 'headingFontFileInput',
       'triggerHeadingFontBtn', 'clearHeadingFontBtn', 'setHeadingFontUrl',
       'setDonorFontFamily', 'donorFontFileInput', 'triggerDonorFontBtn',
@@ -1834,6 +1815,15 @@ const AdminApp = (() => {
     });
   }
 
+  function switchPopupSubTab(subTabId) {
+    document.querySelectorAll('#popupSubTabs .sub-tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.subtab === subTabId);
+    });
+    document.querySelectorAll('#popupTab .sub-panel').forEach(panel => {
+      panel.classList.toggle('active', panel.id === subTabId);
+    });
+  }
+
   function switchSettingsSubTab(subTabId) {
     document.querySelectorAll('#settingsSubTabs .sub-tab-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.subtab === subTabId);
@@ -1930,20 +1920,29 @@ const AdminApp = (() => {
       return;
     }
 
-    dom.bannersTableBody.innerHTML = items.map(b => `
-      <tr data-banner-id="${Utils.escapeHtml(b.id)}">
-        <td><span class="log-cat-badge">${Utils.escapeHtml(b.badge || 'כרזת אווירה')}</span></td>
-        <td><strong>${Utils.escapeHtml(b.title)}</strong></td>
-        <td style="color:var(--muted);">${Utils.escapeHtml(b.subtitle || '-')}</td>
-        <td>${Number(b.duration || 8)} שנ׳</td>
-        <td>
-          <div class="quick-actions">
-            <button type="button" class="btn btn-gold btn-sm" data-banner-act="trigger">שגר למסך כעת</button>
-            <button type="button" class="btn btn-danger btn-sm" data-banner-act="delete">מחק</button>
-          </div>
-        </td>
-      </tr>
-    `).join('');
+    dom.bannersTableBody.innerHTML = items.map(b => {
+      const previewCell = b.imageUrl
+        ? `<div style="display:flex; align-items:center; gap:8px;">
+             <img src="${Utils.escapeHtml(b.imageUrl)}" alt="כרזה" style="width:54px; height:36px; object-fit:cover; border-radius:6px; border:1px solid var(--border);">
+             <span class="log-cat-badge">קובץ תמונה</span>
+           </div>`
+        : `<span class="log-cat-badge">${Utils.escapeHtml(b.badge || 'כרזת אווירה')}</span>`;
+
+      return `
+        <tr data-banner-id="${Utils.escapeHtml(b.id)}">
+          <td>${previewCell}</td>
+          <td><strong>${Utils.escapeHtml(b.title)}</strong></td>
+          <td style="color:var(--muted);">${Utils.escapeHtml(b.subtitle || '-')}</td>
+          <td>${Number(b.duration || 8)} שנ׳</td>
+          <td>
+            <div class="quick-actions">
+              <button type="button" class="btn btn-gold btn-sm" data-banner-act="trigger">שגר למסך כעת</button>
+              <button type="button" class="btn btn-danger btn-sm" data-banner-act="delete">מחק</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
   }
 
   function renderGoalsTable() {
@@ -2064,57 +2063,14 @@ const AdminApp = (() => {
     }).join('');
   }
 
-  const LOGO_SLOTS = [
-    {
-      angle: 'front',
-      label: 'חזית',
-      inputEl: 'logoFileInput',
-      triggerBtn: 'triggerLogoBtn',
-      clearBtn: 'clearLogoBtn',
-      urlInput: 'setLogoUrl',
-      openBtn: 'openLogoUrlBtn',
-      wrap: 'logoPreviewWrap',
-      img: 'logoPreviewImg',
-      status: 'logoPreviewStatus'
-    },
-    {
-      angle: 'right',
-      label: 'ימין',
-      inputEl: 'logoRightFileInput',
-      triggerBtn: 'triggerLogoRightBtn',
-      clearBtn: 'clearLogoRightBtn',
-      urlInput: 'setLogoRightUrl',
-      openBtn: 'openLogoRightUrlBtn',
-      wrap: 'logoRightPreviewWrap',
-      img: 'logoRightPreviewImg',
-      status: 'logoRightPreviewStatus'
-    },
-    {
-      angle: 'left',
-      label: 'שמאל',
-      inputEl: 'logoLeftFileInput',
-      triggerBtn: 'triggerLogoLeftBtn',
-      clearBtn: 'clearLogoLeftBtn',
-      urlInput: 'setLogoLeftUrl',
-      openBtn: 'openLogoLeftUrlBtn',
-      wrap: 'logoLeftPreviewWrap',
-      img: 'logoLeftPreviewImg',
-      status: 'logoLeftPreviewStatus'
-    }
-  ];
-
-  function updateLogoPreview(slot) {
-    if (!slot) {
-      LOGO_SLOTS.forEach(s => updateLogoPreview(s));
-      return;
-    }
-    const url = dom[slot.urlInput].value.trim();
+  function updateLogoPreview() {
+    const url = dom.setLogoUrl.value.trim();
     if (url) {
-      dom[slot.img].src = url;
-      dom[slot.wrap].style.display = 'flex';
-      dom[slot.status].textContent = 'פעיל';
+      dom.logoPreviewImg.src = url;
+      dom.logoPreviewWrap.style.display = 'flex';
+      dom.logoPreviewStatus.textContent = 'לוגו פעיל';
     } else {
-      dom[slot.wrap].style.display = 'none';
+      dom.logoPreviewWrap.style.display = 'none';
     }
   }
 
@@ -2140,8 +2096,6 @@ const AdminApp = (() => {
       dom.setPrimaryColor.value = data.primaryColor || '#0b142e';
       dom.setAccentColor.value = data.accentColor || '#e2be65';
       dom.setLogoUrl.value = data.logoUrl || '';
-      dom.setLogoRightUrl.value = data.logoRightUrl || '';
-      dom.setLogoLeftUrl.value = data.logoLeftUrl || '';
       updateLogoPreview();
 
       dom.setHeadingFontFamily.value = data.headingFontFamily || 'Heebo';
@@ -2451,6 +2405,10 @@ const AdminApp = (() => {
       const btn = e.target.closest('.tab-btn');
       if (btn && btn.dataset.tab) switchTab(btn.dataset.tab);
     });
+    dom.popupSubTabs.addEventListener('click', e => {
+      const btn = e.target.closest('.sub-tab-btn');
+      if (btn && btn.dataset.subtab) switchPopupSubTab(btn.dataset.subtab);
+    });
     dom.settingsSubTabs.addEventListener('click', e => {
       const btn = e.target.closest('.sub-tab-btn');
       if (btn && btn.dataset.subtab) switchSettingsSubTab(btn.dataset.subtab);
@@ -2585,6 +2543,30 @@ const AdminApp = (() => {
         showToast('כרזת האווירה נוספה למאגר!');
       } catch (e) {
         showToast(e.message);
+      }
+    });
+
+    dom.triggerBannerFileBtn.addEventListener('click', () => dom.bannerFileInput.click());
+    dom.bannerFileInput.addEventListener('change', async () => {
+      const file = dom.bannerFileInput.files[0];
+      if (!file) return;
+      showToast('מעלה קובץ כרזת אווירה לענן...');
+      try {
+        const opt = await Utils.optimizeHighResLogo(file);
+        const json = await ApiClient.uploadBinary('upload_banner_binary', opt.blob, opt.name, opt.type, {
+          'X-Banner-Title': encodeURIComponent(dom.newBannerTitle.value.trim()),
+          'X-Banner-Subtitle': encodeURIComponent(dom.newBannerSubtitle.value.trim()),
+          'X-Banner-Badge': encodeURIComponent(dom.newBannerBadge.value.trim() || 'כרזת אווירה'),
+          'X-Banner-Duration': String(Number(dom.newBannerDuration.value) || 8)
+        });
+        dom.newBannerTitle.value = '';
+        dom.newBannerSubtitle.value = '';
+        applyData(json.data);
+        showToast('כרזת האווירה הועלתה ונשמרה במאגר!');
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        dom.bannerFileInput.value = '';
       }
     });
 
@@ -2754,32 +2736,29 @@ const AdminApp = (() => {
     // Tab 4: Settings, Branding, Fonts, Operators, Import & Backup
     dom.resetPrimaryBtn.addEventListener('click', () => { dom.setPrimaryColor.value = '#0b142e'; });
     dom.resetAccentBtn.addEventListener('click', () => { dom.setAccentColor.value = '#e2be65'; });
-
-    LOGO_SLOTS.forEach(slot => {
-      dom[slot.urlInput].addEventListener('input', () => updateLogoPreview(slot));
-      dom[slot.openBtn].addEventListener('click', () => {
-        const url = dom[slot.urlInput].value.trim();
-        if (url) window.open(url, '_blank');
-      });
-      dom[slot.clearBtn].addEventListener('click', () => {
-        dom[slot.urlInput].value = '';
-        updateLogoPreview(slot);
-      });
-      dom[slot.triggerBtn].addEventListener('click', () => dom[slot.inputEl].click());
-      dom[slot.inputEl].addEventListener('change', async () => {
-        const file = dom[slot.inputEl].files[0];
-        if (!file) return;
-        showToast(`מעבד ומעלה לוגו (${slot.label}) לענן...`);
-        try {
-          const opt = await Utils.optimizeHighResLogo(file);
-          const json = await ApiClient.uploadBinary('upload_logo_binary', opt.blob, opt.name, opt.type, { 'X-Logo-Angle': slot.angle });
-          dom[slot.urlInput].value = json.logoUrl;
-          applyData(json.data);
-          showToast(`לוגו (${slot.label}) הועלה ונשמר בהצלחה!`);
-        } catch (e) {
-          showToast(e.message);
-        }
-      });
+    dom.setLogoUrl.addEventListener('input', updateLogoPreview);
+    dom.openLogoUrlBtn.addEventListener('click', () => {
+      const url = dom.setLogoUrl.value.trim();
+      if (url) window.open(url, '_blank');
+    });
+    dom.clearLogoBtn.addEventListener('click', () => {
+      dom.setLogoUrl.value = '';
+      updateLogoPreview();
+    });
+    dom.triggerLogoBtn.addEventListener('click', () => dom.logoFileInput.click());
+    dom.logoFileInput.addEventListener('change', async () => {
+      const file = dom.logoFileInput.files[0];
+      if (!file) return;
+      showToast('מעבד ומעלה לוגו לענן...');
+      try {
+        const opt = await Utils.optimizeHighResLogo(file);
+        const json = await ApiClient.uploadBinary('upload_logo_binary', opt.blob, opt.name, opt.type);
+        dom.setLogoUrl.value = json.logoUrl;
+        applyData(json.data);
+        showToast('הלוגו הועלה ונשמר בהצלחה!');
+      } catch (e) {
+        showToast(e.message);
+      }
     });
 
     dom.saveSettingsBtn.addEventListener('click', async () => {
@@ -2792,9 +2771,7 @@ const AdminApp = (() => {
           highAmountThreshold: Number(dom.setHighThreshold.value) || 25000,
           primaryColor: dom.setPrimaryColor.value,
           accentColor: dom.setAccentColor.value,
-          logoUrl: dom.setLogoUrl.value.trim(),
-          logoRightUrl: dom.setLogoRightUrl.value.trim(),
-          logoLeftUrl: dom.setLogoLeftUrl.value.trim()
+          logoUrl: dom.setLogoUrl.value.trim()
         });
         applyData(res.data);
         showToast('ההגדרות והמיתוג נשמרו בשרת!');
