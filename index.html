@@ -1826,6 +1826,64 @@ const DisplayApp = (() => {
   /* ========================================================================
      Scheduled Atmosphere Banners Engine (Continuous Push-Carousel Sequence)
      ======================================================================== */
+  function renderLatestDock(donor) {
+    if (!donor) {
+      dom.latestDonorName.textContent = 'ממתין להתחייבות';
+      dom.latestDonorAmount.style.display = 'inline';
+      dom.latestDonorAmount.textContent = '₪0';
+      dom.latestDonorNote.style.display = 'none';
+      return;
+    }
+    dom.latestDonorName.textContent = donor.name || '';
+    if (Number(donor.pledged || 0) > 0) {
+      dom.latestDonorAmount.style.display = 'inline';
+      dom.latestDonorAmount.textContent = formatILS(donor.pledged);
+    } else {
+      dom.latestDonorAmount.style.display = 'none';
+    }
+    if (donor.note) {
+      dom.latestDonorNote.style.display = 'inline';
+      dom.latestDonorNote.textContent = '• ' + donor.note;
+    } else {
+      dom.latestDonorNote.style.display = 'none';
+    }
+  }
+
+  function dockPopupToLatestCard(incomingDonor, onComplete) {
+    const card = dom.popupBrickCard;
+    const dock = dom.latestDonorDock;
+    const cardRect = card.getBoundingClientRect();
+    const dockRect = dock.getBoundingClientRect();
+
+    if (cardRect.width > 0 && dockRect.width > 0) {
+      const dx = (dockRect.left + dockRect.width / 2) - (cardRect.left + cardRect.width / 2);
+      const dy = (dockRect.top + dockRect.height / 2) - (cardRect.top + cardRect.height / 2);
+      const sx = Math.max(0.25, dockRect.width / cardRect.width);
+      const sy = Math.max(0.2, dockRect.height / cardRect.height);
+
+      dom.popupOverlay.classList.add('is-docking');
+      card.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+      card.style.opacity = '0';
+    } else {
+      dom.popupOverlay.classList.remove('is-visible');
+    }
+
+    if (state.dockTimeout) clearTimeout(state.dockTimeout);
+    state.dockTimeout = setTimeout(() => {
+      dom.popupOverlay.classList.remove('is-visible', 'is-docking');
+      card.style.transform = '';
+      card.style.opacity = '';
+
+      if (incomingDonor) {
+        state.latestDonorSnapshot = incomingDonor;
+        renderLatestDock(incomingDonor);
+        dock.classList.add('dock-flash');
+        setTimeout(() => dock.classList.remove('dock-flash'), 650);
+      }
+      if (typeof onComplete === 'function') onComplete();
+    }, 730);
+  }
+
   function enqueueBannerSequence(startIdx = 0) {
     const items = Array.isArray(state.latestData?.banners?.items) ? state.latestData.banners.items : [];
     if (items.length === 0) return;
