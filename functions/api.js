@@ -141,6 +141,8 @@ function createDefaultBanners() {
     playFullOnPledge: false,
     currentIndex: 0,
     isPlayingNow: false,
+    playingStartedAt: 0,
+    playingEndsAt: 0,
     stopCommandId: 0,
     items: [
       {
@@ -1549,9 +1551,14 @@ const ACTION_HANDLERS = {
         throw new Error('אין כרזות אווירה מוגדרות במערכת');
       }
 
+      const nowMs = Date.now();
       if (triggerAll) {
+        const totalSec = items.reduce((acc, it) => acc + Math.max(3, Number(it.duration) || 8), 0);
         bannersCfg.isPlayingNow = true;
+        bannersCfg.playingStartedAt = nowMs;
+        bannersCfg.playingEndsAt = nowMs + (totalSec + 2) * 1000;
         data.banners = bannersCfg;
+
         items.forEach((item, idx) => {
           const pop = buildPopup(
             'banner',
@@ -1581,7 +1588,10 @@ const ACTION_HANDLERS = {
         throw new Error('כרזת האווירה המבוקשת לא נמצאה');
       }
 
+      const durSec = Math.max(3, Number(chosen.duration) || 8);
       bannersCfg.isPlayingNow = true;
+      bannersCfg.playingStartedAt = nowMs;
+      bannersCfg.playingEndsAt = nowMs + (durSec + 2) * 1000;
       data.banners = bannersCfg;
 
       const pop = buildPopup(
@@ -1589,7 +1599,7 @@ const ACTION_HANDLERS = {
         chosen.title,
         0,
         chosen.subtitle || '',
-        chosen.duration || 8,
+        durSec,
         chosen.badge || 'כרזת אווירה',
         chosen.imageUrl || ''
       );
@@ -1605,6 +1615,8 @@ const ACTION_HANDLERS = {
     const { data } = await mutateState(env, data => {
       const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
       bannersCfg.isPlayingNow = false;
+      bannersCfg.playingStartedAt = 0;
+      bannersCfg.playingEndsAt = 0;
       bannersCfg.stopCommandId = Date.now();
       data.banners = bannersCfg;
 
@@ -1619,6 +1631,214 @@ const ACTION_HANDLERS = {
     });
 
     return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async manage_operators({ req, env, authUser }) {
+    const opAction = String(req.opAction || '');
+    const { data } = await mutateState(env, data => {
+      if (!Array.isArray(data.operators)) data.operators = [];
+
+      if (opAction === 'add') {
+        const username = String(req.opUsername || '').trim();
+        const password = String(req.opPassword || '').trim();
+        const displayName = String(req.opDisplayName || '').trim() || username;
+
+        if (!username || !password) throw new Error('חובה להזין שם משתמש וסיסמה למקליד');
+        if (username.toLowerCase() === 'admin') throw new Error('שם המשתמש admin שמור למנהל הראשי');
+        if (data.operators.some(o => String(o.username).toLowerCase() === username.toLowerCase())) {
+          throw new Error('שם משתמש זה כבר קיים במערכת');
+        }
+
+        const newId = `op_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        data.operators.push({
+          id: newId,
+          username,
+          password,
+          displayName,
+          active: true,
+          createdAt: Date.now()
+        });
+        addLog(
+          data,
+          authUser,
+          'system',
+          'add_operator',
+          `נוצר חשבון מקליד חדש: ${displayName} (${username})`,
+          { type: 'delete_operator', opId: newId, displayName, username }
+        );
+      } else if (opAction === 'toggle') {
+        const opId = String(req.opId || '');
+        let targetName = '';
+        let prevActive = true;
+        let nextActive = false;
+        data.operators = data.operators.map(o => {
+          if (o.id !== opId) return o;
+          targetName = o.displayName || o.username;
+          prevActive = o.active !== false;
+          nextActive = !prevActive;
+          return { ...o, active: nextActive };
+        });
+        if (targetName) {
+          addLog(
+            data,
+            authUser,
+            'system',
+            'toggle_operator',
+            `חשבון המקליד ${targetName} ${nextActive ? 'הופעל' : 'הושבת'}`,
+            { type: 'set_operator_active', opId, targetName, active: prevActive }
+          );
+        }
+      } else if (opAction === 'delete') {
+        const opId = String(req.opId || '');
+        const found = data.operators.find(o => o.id === opId);
+        data.operators = data.operators.filter(o => o.id !== opId);
+        if (found) {
+          addLog(
+            data,
+            authUser,
+            'system',
+            'delete_operator',
+            `נמחק חשבון המקליד: ${found.displayName || found.username}`,
+            { type: 'restore_operator', operator: { ...found } }
+          );
+        }
+      }
+    });
+
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async control_timer({ req, env, authUser }) {
+    const { data } = await mutateState(env, data => {
+      const prevTimer = { ...(data.timer || {}) };
+      const active = Boolean(req.active);
+      const label = String(req.label || 'שעת ההכפלה').trim();
+      const durationSec = clamp(req.durationSec, 10, 86400, 900);
+      data.timer = {
+        active,
+        label,
+        durationSec,
+        endTime: active ? (Date.now() + durationSec * 1000) : 0
+      };
+      addLog(
+        data,
+        authUser,
+        'settings',
+        'control_timer',
+        active ? `הופעל טיימר "${label}" ל-${Math.round(durationSec / 60)} דקות` : 'טיימר הבונוס הופסק',
+        { type: 'timer_snapshot', timer: prevTimer }
+      );
+    });
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async control_standby({ req, env, authUser }) {
+    const { data } = await mutateState(env, data => {
+      const prevStandby = { ...(data.standby || {}) };
+      const active = Boolean(req.active);
+      const title = String(req.title || data.standby?.title || 'ברוכים הבאים').trim();
+      const subtitle = String(req.subtitle || data.standby?.subtitle || '').trim();
+      data.standby = { active, title, subtitle };
+      addLog(
+        data,
+        authUser,
+        'settings',
+        'control_standby',
+        active ? `הופעל מצב המתנה / פתיחה ("${title}")` : 'מצב המתנה כובה — חזרה ללוח התורמים',
+        { type: 'standby_snapshot', standby: prevStandby }
+      );
+    });
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async clear_logs({ env, authUser }) {
+    const { data } = await mutateState(env, data => {
+      data.logs = [];
+      addLog(data, authUser, 'system', 'clear_logs', 'יומן הפעולות נוקה על ידי המנהל הראשי');
+    });
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async restore_backup({ req, env, authUser }) {
+    const backup = req.backupData;
+    if (!backup || typeof backup !== 'object' || !Array.isArray(backup.pledgers)) {
+      return errorResponse('קובץ הגיבוי אינו תקין', 400);
+    }
+    const merged = mergeWithDefaults(backup);
+    addLog(merged, authUser, 'system', 'restore_backup', `שוחזר גיבוי מלא (${merged.pledgers.length} מתרימים)`);
+    await saveData(env, merged);
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(merged, authUser) });
+  },
+
+  async reset_fundraisers({ req, env, authUser, adminPass }) {
+    if (String(req.confirmPassword || '').trim() !== adminPass) {
+      return errorResponse('סיסמת הניהול לאימות איפוס שגויה', 403);
+    }
+    const resetMode = String(req.resetMode || 'zero_goals');
+    const { data } = await mutateState(env, data => {
+      if (resetMode === 'delete_all') {
+        data.pledgers = [];
+        addLog(data, authUser, 'system', 'reset_delete_all', 'בוצעה מחיקה מלאה של כל המתרימים במערכת');
+      } else {
+        const now = Math.floor(Date.now() / 1000);
+        data.pledgers = data.pledgers.map(p => ({ ...p, pledged: 0, note: '', updatedAt: now }));
+        addLog(data, authUser, 'system', 'reset_zero_goals', 'כל יעדי המתרימים אופסו ל-₪0');
+      }
+      data.popup = createDefaultPopup();
+      data.popupQueue = [];
+    });
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async import_fundraisers({ req, env, authUser }) {
+    const rows = Array.isArray(req.rows) ? req.rows : [];
+    const includeGoals = Boolean(req.includeGoals);
+    if (rows.length === 0) return errorResponse('לא נמצאו שורות תקינות בקובץ', 400);
+
+    const { data, result } = await mutateState(env, data => {
+      const indexMap = new Map();
+      data.pledgers.forEach((item, idx) => indexMap.set(String(item.code), idx));
+
+      let added = 0;
+      let updated = 0;
+      const now = Math.floor(Date.now() / 1000);
+
+      rows.forEach(row => {
+        const code = String(row.code || '').trim();
+        const name = String(row.name || '').trim();
+        if (!code || !name) return;
+
+        const hasPledged = includeGoals && row.pledged !== undefined && !isNaN(Number(row.pledged));
+        const pledgedVal = hasPledged ? Math.max(0, Number(row.pledged)) : 0;
+        const noteVal = includeGoals && row.note ? String(row.note).trim() : '';
+
+        if (indexMap.has(code)) {
+          const idx = indexMap.get(code);
+          data.pledgers[idx].name = name;
+          if (hasPledged) data.pledgers[idx].pledged = pledgedVal;
+          if (includeGoals && noteVal !== '') data.pledgers[idx].note = noteVal;
+          data.pledgers[idx].updatedAt = now;
+          updated++;
+        } else {
+          data.pledgers.push({
+            id: `fr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            code,
+            name,
+            pledged: hasPledged ? pledgedVal : 0,
+            note: includeGoals ? noteVal : '',
+            updatedAt: now
+          });
+          indexMap.set(code, data.pledgers.length - 1);
+          added++;
+        }
+      });
+
+      const summaryText = `נוספו ${added} מתרימים חדשים, עודכנו ${updated} קיימים${includeGoals ? ' (כולל יעדים)' : ''}`;
+      addLog(data, authUser, 'fundraiser', 'import_csv', `ייבוא CSV: ${summaryText}`);
+      return { summaryText };
+    });
+
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser), summary: result.summaryText });
   },
 
   async save_fundraiser({ req, env, authUser }) {
@@ -1745,18 +1965,26 @@ const ACTION_HANDLERS = {
         );
 
         if (triggerPopup && newVal > 0) {
-          const displayNote = note !== ''
-            ? note
-            : (mode === 'add' && amount > 0
-              ? `סה״כ יעד אישי מעודכן: ₪${Math.round(newVal).toLocaleString('he-IL')}`
-              : 'שותף לבניית הבניין!');
-          pushPopup(data, buildPopup('pledge', p.name, popupSum, displayNote, 7));
+        const displayNote = note !== ''
+          ? note
+          : (mode === 'add' && amount > 0
+            ? `סה״כ יעד אישי מעודכן: ₪${Math.round(newVal).toLocaleString('he-IL')}`
+            : 'שותף לבניית הבניין!');
+        pushPopup(data, buildPopup('pledge', p.name, popupSum, displayNote, 7));
+
+        const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
+        if (!bannersCfg.playFullOnPledge && bannersCfg.isPlayingNow) {
+          bannersCfg.isPlayingNow = false;
+          bannersCfg.playingStartedAt = 0;
+          bannersCfg.playingEndsAt = 0;
+          data.banners = bannersCfg;
         }
+      }
 
-        return { ...p, pledged: newVal, note: updatedNote, updatedAt: now };
-      });
+      return { ...p, pledged: newVal, note: updatedNote, updatedAt: now };
+    });
 
-      if (!found) {
+    if (!found) {
         throw new Error('המתרים לא נמצא');
       }
     });
@@ -1988,12 +2216,20 @@ export async function onRequestPost({ request, env }) {
       let req = {};
       try { req = await request.json(); } catch (e) {}
       const nextPlaying = Boolean(req.isPlayingNow);
+      const durationMs = Math.max(0, Number(req.durationMs) || 0);
       await mutateState(env, data => {
         const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
-        if (bannersCfg.isPlayingNow === nextPlaying) {
+        if (!nextPlaying && !bannersCfg.isPlayingNow) {
           return { skipSave: true };
         }
         bannersCfg.isPlayingNow = nextPlaying;
+        if (nextPlaying) {
+          bannersCfg.playingStartedAt = Date.now();
+          bannersCfg.playingEndsAt = durationMs > 0 ? (Date.now() + durationMs + 1500) : (Date.now() + 60000);
+        } else {
+          bannersCfg.playingStartedAt = 0;
+          bannersCfg.playingEndsAt = 0;
+        }
         data.banners = bannersCfg;
       });
       return jsonResponse({ status: 'ok' });

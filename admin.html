@@ -435,6 +435,11 @@ input[type="color"] {
   padding: 12px 16px;
 }
 
+.banner-quick-bar.is-airborne {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.55);
+}
+
 /* ==========================================================================
    Tables, Feeds, Media Controls & Modals
    ========================================================================== */
@@ -657,20 +662,17 @@ th {
   <!-- TAB 1: Goals & Quick Add -->
   <section id="goalsTab" class="tab-panel active">
     <!-- Quick Atmosphere Banner Bar (Available to both Admin and Operators) -->
-    <div class="banner-quick-bar">
+    <div class="banner-quick-bar" id="bannerQuickBar">
       <div style="display:flex; align-items:center; gap:8px;">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--gold-light)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-        <strong style="color:var(--gold-light);">שיגור כרזת אווירה למסך הראשי:</strong>
+        <strong style="color:var(--gold-light);">כרזות אווירה למסך הראשי:</strong>
+        <span id="bannerLiveBadge" class="status-zero" style="font-size:0.82rem;">מוכן לשידור</span>
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <select id="quickBannerSelect" style="width:auto; min-width:240px; padding:6px 12px;"></select>
-        <button type="button" class="btn btn-outline btn-sm" id="quickTriggerBannerBtn">
+        <select id="quickBannerSelect" style="width:auto; min-width:260px; padding:7px 12px;"></select>
+        <button type="button" class="btn btn-gold btn-sm" id="quickTriggerBannerBtn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          <span>הקפץ כרזה כעת</span>
-        </button>
-        <button type="button" class="btn btn-gold btn-sm" id="quickTriggerAllBannersBtn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
-          <span>דחוף את כל הכרזות לפי הסדר</span>
+          <span>הקפץ כרזה למסך</span>
         </button>
       </div>
     </div>
@@ -1617,7 +1619,7 @@ const AdminApp = (() => {
       'loginBox', 'loginUser', 'loginPass', 'loginSubmitBtn', 'loginErr', 'adminApp',
       'connStatusPill', 'connStatusText', 'topbarTimerPill', 'topbarTimerText',
       'userRoleBadge', 'logoutBtn', 'liveSummaryBadge', 'navTabs', 'popupSubTabs', 'settingsSubTabs',
-      'quickBannerSelect', 'quickTriggerBannerBtn', 'quickTriggerAllBannersBtn',
+      'bannerQuickBar', 'bannerLiveBadge', 'quickBannerSelect', 'quickTriggerBannerBtn',
       'undoLastBtn', 'fastCodeInput', 'fastCodeStatus', 'searchFundraiserInput',
       'pledgeSelect', 'pledgeMode', 'pledgeAmount', 'pledgeNote', 'pledgeTriggerPopup',
       'submitPledgeBtn', 'nextCodeHint', 'quickFrCode', 'quickFrName',
@@ -1775,6 +1777,27 @@ const AdminApp = (() => {
     } finally {
       state.isFlushingQueue = false;
       setConnectionStatus(navigator.onLine !== false);
+    }
+  }
+
+  function updateLiveTimerClock() {
+    const timer = state.data?.timer;
+    if (!timer || !timer.active || !timer.endTime) {
+      dom.topbarTimerPill.classList.remove('active');
+      if (dom.timerStatusBadge && state.data) {
+        dom.timerStatusBadge.textContent = 'כבוי';
+        dom.timerStatusBadge.style.color = 'var(--muted)';
+      }
+      return;
+    }
+    const serverNow = Date.now() + state.serverTimeOffsetMs;
+    const remSec = Math.max(0, Math.ceil((Number(timer.endTime) - serverNow) / 1000));
+    const formatted = Utils.formatSeconds(remSec);
+    dom.topbarTimerPill.classList.add('active');
+    dom.topbarTimerText.textContent = `${timer.label || 'טיימר'}: ${formatted}`;
+    if (dom.timerStatusBadge) {
+      dom.timerStatusBadge.textContent = remSec > 0 ? `פעיל (${formatted})` : 'הסתיים';
+      dom.timerStatusBadge.style.color = remSec > 0 ? 'var(--success)' : 'var(--gold-light)';
     }
   }
 
@@ -1949,6 +1972,112 @@ const AdminApp = (() => {
     }
   }
 
+  function isBannerCurrentlyAirborne(banners) {
+    if (!banners || !banners.isPlayingNow) return false;
+    const endsAt = Number(banners.playingEndsAt) || 0;
+    if (endsAt > 0) {
+      const serverNow = Date.now() + state.serverTimeOffsetMs;
+      return serverNow < endsAt;
+    }
+    return true;
+  }
+
+  function renderBannersUi() {
+    const banners = state.data?.banners || {};
+    const items = Array.isArray(banners.items) ? banners.items : [];
+    const isPlaying = isBannerCurrentlyAirborne(banners);
+
+    if (dom.bannerLiveBadge) {
+      dom.bannerLiveBadge.textContent = isPlaying ? 'מוצג כעת באוויר!' : 'מוכן לשידור';
+      dom.bannerLiveBadge.className = isPlaying ? 'status-active' : 'status-zero';
+    }
+    if (dom.bannerQuickBar) {
+      dom.bannerQuickBar.classList.toggle('is-airborne', isPlaying);
+    }
+
+    if (dom.quickTriggerBannerBtn) {
+      if (isPlaying) {
+        dom.quickTriggerBannerBtn.className = 'btn btn-danger btn-sm';
+        dom.quickTriggerBannerBtn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+          <span>עצור כרזה באוויר</span>
+        `;
+      } else {
+        dom.quickTriggerBannerBtn.className = 'btn btn-gold btn-sm';
+        dom.quickTriggerBannerBtn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span>הקפץ כרזה למסך</span>
+        `;
+      }
+    }
+
+    if (dom.settingsTriggerAllBannersBtn) {
+      if (isPlaying) {
+        dom.settingsTriggerAllBannersBtn.className = 'btn btn-danger btn-sm';
+        dom.settingsTriggerAllBannersBtn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+          <span>עצור כרזה באוויר</span>
+        `;
+      } else {
+        dom.settingsTriggerAllBannersBtn.className = 'btn btn-outline btn-sm';
+        dom.settingsTriggerAllBannersBtn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+          <span>דחוף את כל הכרזות למסך לפי הסדר</span>
+        `;
+      }
+    }
+
+    if (dom.quickBannerSelect) {
+      const prev = dom.quickBannerSelect.value;
+      const options = items.map((b, idx) =>
+        `<option value="${Utils.escapeHtml(b.id)}">#${idx + 1} • ${Utils.escapeHtml(b.title)}${b.imageUrl ? ' (תמונה)' : ''}</option>`
+      );
+      dom.quickBannerSelect.innerHTML =
+        `<option value="__ALL__">כל הכרזות ברצף (#1 ← #${items.length})</option>` +
+        options.join('');
+
+      if (prev && (prev === '__ALL__' || items.some(b => b.id === prev))) {
+        dom.quickBannerSelect.value = prev;
+      } else {
+        dom.quickBannerSelect.value = '__ALL__';
+      }
+    }
+
+    if (dom.bannersAutoStatusBadge) {
+      dom.bannersAutoStatusBadge.textContent = banners.autoEnabled
+        ? `פעיל (כל ${banners.intervalMinutes || 5} דק׳)`
+        : 'הפעלה אוטומטית: כבויה';
+      dom.bannersAutoStatusBadge.style.color = banners.autoEnabled ? 'var(--success)' : 'var(--muted)';
+    }
+
+    if (!dom.bannersTableBody) return;
+    if (items.length === 0) {
+      dom.bannersTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted);">אין כרזות אווירה במאגר</td></tr>';
+      return;
+    }
+
+    dom.bannersTableBody.innerHTML = items.map((b, idx) => `
+      <tr data-banner-id="${Utils.escapeHtml(b.id)}">
+        <td><span class="code-pill">#${idx + 1}</span></td>
+        <td>
+          ${b.imageUrl
+            ? `<img src="${Utils.escapeHtml(b.imageUrl)}" alt="" style="height:44px; max-width:96px; object-fit:cover; border-radius:6px; border:1px solid var(--border); vertical-align:middle;">`
+            : `<span class="log-cat-badge">${Utils.escapeHtml(b.badge || 'כרזת אווירה')}</span>`
+          }
+        </td>
+        <td><strong>${Utils.escapeHtml(b.title)}</strong></td>
+        <td style="color:var(--muted);">${Utils.escapeHtml(b.subtitle || '-')}</td>
+        <td>${Number(b.duration || 8)} שנ׳</td>
+        <td>
+          <div class="quick-actions">
+            <button type="button" class="btn btn-gold btn-sm" data-banner-act="trigger">הקפץ כעת</button>
+            <button type="button" class="btn btn-danger btn-sm" data-banner-act="delete">מחק</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
   function filterFundraiserSelect() {
     const q = dom.searchFundraiserInput.value.trim().toLowerCase();
     const prevVal = dom.pledgeSelect.value;
@@ -1963,87 +2092,6 @@ const AdminApp = (() => {
     if (prevVal && list.some(p => String(p.code) === prevVal)) {
       dom.pledgeSelect.value = prevVal;
     }
-  }
-
-  function renderBannersUi(isSilentPoll = false) {
-    const banners = state.data?.banners || {};
-    const items = Array.isArray(banners.items) ? banners.items : [];
-
-    if (!isSilentPoll) {
-      dom.bannersAutoEnabled.checked = Boolean(banners.autoEnabled);
-      dom.bannersIntervalMin.value = banners.intervalMinutes || 5;
-      dom.bannersPlayFullOnPledge.checked = Boolean(banners.playFullOnPledge);
-    }
-
-    dom.bannersAutoStatusBadge.textContent = banners.autoEnabled
-      ? `הפעלה אוטומטית: פעילה (כל ${banners.intervalMinutes || 5} דקות)`
-      : 'הפעלה אוטומטית: כבויה';
-    dom.bannersAutoStatusBadge.style.color = banners.autoEnabled ? 'var(--success)' : 'var(--muted)';
-
-    const prevQuickVal = dom.quickBannerSelect.value;
-    dom.quickBannerSelect.innerHTML = items.length > 0
-      ? items.map((b, idx) => `<option value="${Utils.escapeHtml(b.id)}">#${idx + 1} • ${Utils.escapeHtml(b.title)}</option>`).join('')
-      : '<option value="">אין כרזות אווירה מוגדרות</option>';
-    if (prevQuickVal && items.some(b => b.id === prevQuickVal)) {
-      dom.quickBannerSelect.value = prevQuickVal;
-    }
-
-    const isPlayingNow = Boolean(banners.isPlayingNow);
-    dom.quickTriggerBannerBtn.disabled = items.length === 0 && !isPlayingNow;
-
-    const updateToggleBtn = btn => {
-      if (!btn) return;
-      btn.disabled = items.length === 0 && !isPlayingNow;
-      if (isPlayingNow) {
-        btn.classList.remove('btn-gold', 'btn-outline');
-        btn.classList.add('btn-danger');
-        btn.innerHTML = `
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
-          <span>עצור הצגת כרזות</span>
-        `;
-      } else {
-        btn.classList.remove('btn-danger', 'btn-outline');
-        btn.classList.add('btn-gold');
-        btn.innerHTML = `
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
-          <span>דחוף את כל הכרזות לפי הסדר</span>
-        `;
-      }
-    };
-
-    updateToggleBtn(dom.quickTriggerAllBannersBtn);
-    updateToggleBtn(dom.settingsTriggerAllBannersBtn);
-
-    if (!dom.bannersTableBody) return;
-    if (items.length === 0) {
-      dom.bannersTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted);">אין כרזות אווירה במאגר</td></tr>';
-      return;
-    }
-
-    dom.bannersTableBody.innerHTML = items.map((b, idx) => {
-      const previewCell = b.imageUrl
-        ? `<div style="display:flex; align-items:center; gap:8px;">
-             <img src="${Utils.escapeHtml(b.imageUrl)}" alt="כרזה" style="width:54px; height:36px; object-fit:cover; border-radius:6px; border:1px solid var(--border);">
-             <span class="log-cat-badge">קובץ תמונה</span>
-           </div>`
-        : `<span class="log-cat-badge">${Utils.escapeHtml(b.badge || 'כרזת אווירה')}</span>`;
-
-      return `
-        <tr data-banner-id="${Utils.escapeHtml(b.id)}">
-          <td><span class="code-pill">#${idx + 1}</span></td>
-          <td>${previewCell}</td>
-          <td><strong>${Utils.escapeHtml(b.title)}</strong></td>
-          <td style="color:var(--muted);">${Utils.escapeHtml(b.subtitle || '-')}</td>
-          <td>${Number(b.duration || 8)} שנ׳</td>
-          <td>
-            <div class="quick-actions">
-              <button type="button" class="btn btn-gold btn-sm" data-banner-act="trigger">שגר למסך כעת</button>
-              <button type="button" class="btn btn-danger btn-sm" data-banner-act="delete">מחק</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    }).join('');
   }
 
   function renderGoalsTable() {
@@ -2182,6 +2230,7 @@ const AdminApp = (() => {
   }
 
   function applyData(data, isSilentPoll = false) {
+    if (!data) return;
     state.data = data;
     LocalDB.put('auto_local_backup', { savedAt: Date.now(), data }).then(() => {
       if (dom.autoLocalBackupMeta) {
@@ -2209,10 +2258,14 @@ const AdminApp = (() => {
       dom.standbySubtitleInput.value = standby.subtitle || '';
       const timer = data.timer || {};
       dom.timerLabelInput.value = timer.label || 'שעת ההכפלה';
+
+      const banners = data.banners || {};
+      dom.bannersAutoEnabled.checked = Boolean(banners.autoEnabled);
+      dom.bannersIntervalMin.value = banners.intervalMinutes || 5;
+      dom.bannersPlayFullOnPledge.checked = Boolean(banners.playFullOnPledge);
     }
 
     updateLiveTimerClock();
-    renderBannersUi(isSilentPoll);
 
     const standby = data.standby || {};
     dom.standbyStatusBadge.textContent = standby.active ? 'פעיל (מסך פתיחה מוצג)' : 'כבוי';
@@ -2233,7 +2286,7 @@ const AdminApp = (() => {
     }
 
     dom.mediaStateLabel.textContent = media.active
-      ? (media.playing ? 'מצב: מוקרן כעת על המסך הראשי (מתנגן)' : 'מצב: מוקרן כעת על המסך הראשי (מושהה)')
+      ? (media.playing ? 'מצב: מוקרן כעת על המסך הראשי (מתנגן)' : 'מצב: מוקרן על המסך הראשי (מושהה)')
       : 'מצב: מוסתר';
 
     if (Date.now() - state.lastTelemetryAt >= 2500) {
@@ -2253,6 +2306,7 @@ const AdminApp = (() => {
     if (!isSilentPoll || document.activeElement !== dom.quickFrCode) {
       refreshNextCodeSuggestion();
     }
+    renderBannersUi();
     filterFundraiserSelect();
     renderGoalsTable();
     renderRecentEntriesFeed();
@@ -2277,7 +2331,7 @@ const AdminApp = (() => {
     dom.loginSubmitBtn.disabled = true;
 
     try {
-      const res = await ApiClient.call({ action: 'auth' });
+      const res = await ApiClient.sendRaw({ action: 'auth' });
       sessionStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify({ username: state.username, password: state.adminPass }));
       dom.loginErr.textContent = '';
       dom.loginBox.style.display = 'none';
@@ -2285,6 +2339,7 @@ const AdminApp = (() => {
       applyRolePermissions();
       applyData(res.data, false);
       startBackgroundSync();
+      flushOfflineQueue();
 
       const localMeta = await LocalDB.get('active_presentation');
       if (localMeta && localMeta.name) {
@@ -2314,12 +2369,18 @@ const AdminApp = (() => {
   function startBackgroundSync() {
     if (state.pollTimer) clearInterval(state.pollTimer);
     if (state.clockTimer) clearInterval(state.clockTimer);
-    state.clockTimer = setInterval(updateLiveTimerClock, 1000);
+    state.clockTimer = setInterval(() => {
+      updateLiveTimerClock();
+      if (state.data?.banners) renderBannersUi();
+    }, 1000);
     state.pollTimer = setInterval(async () => {
       if (!state.adminPass || document.hidden || state.isPolling) return;
       state.isPolling = true;
       try {
-        const res = await ApiClient.call({ action: 'poll_admin' });
+        if (state.offlineQueue.length > 0) {
+          await flushOfflineQueue();
+        }
+        const res = await ApiClient.sendRaw({ action: 'poll_admin' });
         applyData(res.data, true);
       } catch (e) {
         // Silent retry
@@ -2332,6 +2393,51 @@ const AdminApp = (() => {
   /* ========================================================================
      Action Handlers
      ======================================================================== */
+  async function stopAirborneBanners() {
+    try {
+      const res = await ApiClient.call({ action: 'stop_banners' });
+      if (res.data) applyData(res.data, true);
+      showToast('הצגת כרזות האווירה הופסקה מיידית');
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  async function triggerBannerById(bannerId) {
+    try {
+      const isAll = bannerId === '__ALL__';
+      const res = await ApiClient.call({
+        action: 'trigger_banner',
+        bannerId: isAll ? '' : (bannerId || ''),
+        triggerAll: isAll
+      });
+      if (res.queued) {
+        showToast('אין קליטה כרגע — הפקודה נשמרה ותשוגר אוטומטית');
+        return;
+      }
+      applyData(res.data, true);
+      showToast(isAll ? 'כל הכרזות שוגרו ברצף לפי הסדר!' : `כרזת אווירה שוגרה: "${res.bannerTitle || ''}"`);
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  async function toggleQuickBannerOrStop() {
+    if (isBannerCurrentlyAirborne(state.data?.banners)) {
+      await stopAirborneBanners();
+    } else {
+      await triggerBannerById(dom.quickBannerSelect.value || '__ALL__');
+    }
+  }
+
+  async function toggleAllBannersOrStop() {
+    if (isBannerCurrentlyAirborne(state.data?.banners)) {
+      await stopAirborneBanners();
+    } else {
+      await triggerBannerById('__ALL__');
+    }
+  }
+
   async function submitPledgeUpdate() {
     const code = dom.pledgeSelect.value;
     if (!code) return showToast('נא לבחור מתרים מהרשימה או להזין מספר מתרים וללחוץ Enter');
@@ -2350,18 +2456,15 @@ const AdminApp = (() => {
           note: dom.pledgeNote.value.trim(),
           triggerPopup: dom.pledgeTriggerPopup.checked
         });
-        if (res.queued) {
-          dom.pledgeAmount.value = '';
-          dom.fastCodeInput.value = '';
-          previewFastCode();
-          showToast('אין קליטה כרגע — ההתחייבות נשמרה בתור ותשוגר מיד כשהאינטרנט יחזור!');
-          return;
-        }
-        applyData(res.data);
         dom.pledgeAmount.value = '';
         dom.fastCodeInput.value = '';
         previewFastCode();
         dom.fastCodeInput.focus();
+        if (res.queued) {
+          showToast('אין חיבור לשרת — ההתחייבות נשמרה בתור ותשוגר מיד עם חזרת הקליטה!');
+          return;
+        }
+        applyData(res.data);
         showToast('היעד האישי עודכן בהצלחה!');
       } catch (e) {
         showToast(e.message);
@@ -2389,61 +2492,20 @@ const AdminApp = (() => {
           note,
           triggerPopup: dom.quickFrTriggerPopup.checked
         });
-        if (res.queued) {
-          dom.quickFrName.value = '';
-          dom.quickFrAmount.value = '';
-          dom.quickFrNote.value = '';
-          showToast('אין קליטה כרגע — המתרים נשמר בתור ויישלח אוטומטית כשהחיבור יחזור!');
-          return;
-        }
         dom.quickFrName.value = '';
         dom.quickFrAmount.value = '';
         dom.quickFrNote.value = '';
-        applyData(res.data);
         dom.quickFrName.focus();
+        if (res.queued) {
+          showToast('אין חיבור לשרת — המתרים נשמר בתור ויעלה מיד עם חזרת הקליטה!');
+          return;
+        }
+        applyData(res.data);
         showToast(`המתרים ${name} (#${code}) נוסף בהצלחה!`);
       } catch (e) {
         showToast(e.message);
       }
     });
-  }
-
-  async function triggerBannerById(bannerId) {
-    try {
-      const res = await ApiClient.call({ action: 'trigger_banner', bannerId });
-      applyData(res.data, true);
-      showToast(`כרזת האווירה "${res.bannerTitle || ''}" שוגרה למסך!`);
-    } catch (e) {
-      showToast(e.message);
-    }
-  }
-
-  async function triggerAllBannersInOrder() {
-    try {
-      const res = await ApiClient.call({ action: 'trigger_banner', triggerAll: true });
-      applyData(res.data, true);
-      showToast(`${res.bannerTitle || 'כל הכרזות'} שוגרו למסך לפי הסדר!`);
-    } catch (e) {
-      showToast(e.message);
-    }
-  }
-
-  async function stopBannersDisplay() {
-    try {
-      const res = await ApiClient.call({ action: 'stop_banners' });
-      applyData(res.data, true);
-      showToast('הצגת כרזות האווירה הופסקה!');
-    } catch (e) {
-      showToast(e.message);
-    }
-  }
-
-  async function toggleAllBannersOrStop() {
-    if (state.data?.banners?.isPlayingNow) {
-      await stopBannersDisplay();
-    } else {
-      await triggerAllBannersInOrder();
-    }
   }
 
   async function sendMediaCommand(partial) {
@@ -2534,7 +2596,6 @@ const AdminApp = (() => {
      Event Binding & Initialization
      ======================================================================== */
   function bindEvents() {
-    window.addEventListener('online', () => setConnectionStatus(true));
     window.addEventListener('offline', () => setConnectionStatus(false));
 
     // Auth
@@ -2543,7 +2604,7 @@ const AdminApp = (() => {
     dom.loginSubmitBtn.addEventListener('click', doLogin);
     dom.logoutBtn.addEventListener('click', doLogout);
 
-    // Tabs
+    // Tabs & Sub-tabs
     dom.navTabs.addEventListener('click', e => {
       const btn = e.target.closest('.tab-btn');
       if (btn && btn.dataset.tab) switchTab(btn.dataset.tab);
@@ -2557,14 +2618,8 @@ const AdminApp = (() => {
       if (btn && btn.dataset.subtab) switchSettingsSubTab(btn.dataset.subtab);
     });
 
-    // Quick Banner Trigger in Tab 1
-    dom.quickTriggerBannerBtn.addEventListener('click', () => {
-      const id = dom.quickBannerSelect.value;
-      if (id) triggerBannerById(id);
-    });
-    if (dom.quickTriggerAllBannersBtn) {
-      dom.quickTriggerAllBannersBtn.addEventListener('click', toggleAllBannersOrStop);
-    }
+    // Quick Banner Trigger / Stop in Tab 1 & Settings
+    dom.quickTriggerBannerBtn.addEventListener('click', toggleQuickBannerOrStop);
     if (dom.settingsTriggerAllBannersBtn) {
       dom.settingsTriggerAllBannersBtn.addEventListener('click', toggleAllBannersOrStop);
     }

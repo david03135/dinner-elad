@@ -1984,7 +1984,7 @@ const DisplayApp = (() => {
     dom.bannerStageOverlay.classList.remove('active');
     state.bannerStageActive = false;
     state.activePopupType = '';
-    reportBannerPlaybackState(false);
+    reportBannerPlaybackState(false, 0);
 
     const cleanup = () => {
       dom.bannerStageOverlay.innerHTML = '';
@@ -1995,9 +1995,9 @@ const DisplayApp = (() => {
     else setTimeout(cleanup, 460);
   }
 
-  function reportBannerPlaybackState(isPlaying) {
+  function reportBannerPlaybackState(isPlaying, durationMs = 0) {
     if (!state.isMainScreen) return;
-    if (state.reportedBannerPlaying === isPlaying) return;
+    if (!isPlaying && state.reportedBannerPlaying === false) return;
     state.reportedBannerPlaying = isPlaying;
     fetch(API_URL, {
       method: 'POST',
@@ -2005,14 +2005,19 @@ const DisplayApp = (() => {
         'Content-Type': 'application/json',
         'X-Action': 'report_banner_state'
       },
-      body: JSON.stringify({ isPlayingNow: isPlaying })
+      body: JSON.stringify({ isPlayingNow: isPlaying, durationMs })
     }).catch(() => {});
   }
 
   function showBannerWithPushTransition(banner) {
+    const durationMs = Math.max(3500, (Number(banner.duration) || 8) * 1000);
+    const queuedBannerMs = state.popupQueue
+      .filter(it => it && it.type === 'banner')
+      .reduce((sum, it) => sum + Math.max(3500, (Number(it.duration) || 8) * 1000), 0);
+
     state.bannerStageActive = true;
     state.activePopupType = 'banner';
-    reportBannerPlaybackState(true);
+    reportBannerPlaybackState(true, durationMs + queuedBannerMs);
 
     const slide = document.createElement('div');
     slide.className = 'banner-slide enter-from-side';
