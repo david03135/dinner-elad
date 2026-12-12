@@ -859,41 +859,101 @@ body {
   padding: 40px 50px;
 }
 
-.popup-brick-card.has-banner-image {
-  max-width: min(92vw, 1380px);
-  width: auto;
-  padding: 6px;
-  border-radius: 16px;
+/* Fullscreen Panorama Atmosphere Banner Stage (Covers Bricks & Adapts Any Aspect Ratio) */
+.banner-stage-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: radial-gradient(circle at 50% 45%, var(--bg-velvet-mid) 0%, var(--bg-velvet) 54%, var(--bg-deep) 100%);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+.banner-stage-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.banner-slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  will-change: transform;
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.banner-slide.enter-from-side {
+  transition: none;
+  transform: translateX(-100%);
+}
+
+.banner-slide.is-current {
+  transform: translateX(0%);
+}
+
+.banner-slide.exit-to-side {
+  transform: translateX(100%);
+}
+
+.banner-slide-ambient {
+  position: absolute;
+  inset: -6%;
+  width: 112%;
+  height: 112%;
+  object-fit: cover;
+  filter: blur(28px) brightness(0.45) saturate(1.25);
+  transform: scale(1.06);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.banner-slide-crisp-wrap {
+  position: relative;
+  z-index: 2;
+  height: 96vh;
+  max-width: 96vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 14px;
   background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold-main) 50%, var(--gold-deep) 100%);
-  border: none;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.92), 0 0 55px var(--glow-accent);
 }
 
-.popup-brick-card.has-banner-image .brick-corners {
-  display: none;
-}
-
-.popup-banner-image {
-  display: none;
-  max-width: calc(92vw - 12px);
-  max-height: 86vh;
+.banner-slide-crisp {
+  display: block;
+  height: calc(96vh - 8px);
+  max-width: calc(96vw - 8px);
   width: auto;
-  height: auto;
-  object-fit: contain;
-  border-radius: 11px;
-  margin: 0 auto;
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.85);
-}
-
-.popup-banner-image {
-  display: none;
-  max-width: 100%;
-  max-height: 62vh;
-  width: auto;
-  height: auto;
   object-fit: contain;
   border-radius: 10px;
-  margin: 0 auto 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+  background: #040814;
+}
+
+.banner-slide-text-card {
+  position: relative;
+  z-index: 2;
+  max-width: 880px;
+  width: 84%;
+  background:
+    radial-gradient(ellipse at 50% 15%, rgba(255, 240, 184, 0.34) 0%, transparent 72%),
+    linear-gradient(180deg, rgba(28, 52, 118, 0.98) 0%, rgba(7, 14, 36, 0.99) 100%);
+  border: 3px solid var(--gold-bright);
+  border-radius: 16px;
+  padding: 46px 54px;
+  text-align: center;
+  box-shadow:
+    inset 0 0 0 6px rgba(212, 175, 55, 0.18),
+    0 24px 75px rgba(0, 0, 0, 0.9),
+    0 0 55px var(--glow-accent);
 }
 
 .popup-overlay.is-visible .popup-brick-card {
@@ -1182,6 +1242,9 @@ body {
   <span>הגענו ליעד! • 100% הצלחה</span>
 </div>
 
+<!-- Fullscreen Carousel Stage for Atmosphere Banners -->
+<div class="banner-stage-overlay" id="bannerStageOverlay"></div>
+
 <canvas id="confettiCanvas"></canvas>
 
 <div class="popup-overlay" id="popupOverlay">
@@ -1189,7 +1252,6 @@ body {
     <div class="brick-corners"></div>
     <img id="popupLogo" class="popup-logo" alt="לוגו">
     <div class="popup-badge" id="popupBadge">התחייבות חדשה לבניין!</div>
-    <img id="popupBannerImage" class="popup-banner-image" alt="כרזת אווירה">
     <div class="popup-title" id="popupTitle"></div>
     <div class="popup-amount" id="popupAmount"></div>
     <div class="popup-note" id="popupNote"></div>
@@ -1246,6 +1308,9 @@ const DisplayApp = (() => {
     popupInitialized: false,
     popupActive: false,
     activePopupType: '',
+    bannerStageActive: false,
+    activeBannerSlideEl: null,
+    bannerTimer: null,
     seenPopupIds: new Set(),
     popupQueue: [],
     popupTimeout: null,
@@ -1284,8 +1349,8 @@ const DisplayApp = (() => {
       'eventSubtitle', 'pledgersCount', 'remainingGoalDisplay',
       'latestDonorDock', 'latestDonorName', 'latestDonorAmount', 'latestDonorNote',
       'standbyOverlay', 'standbyLogo', 'standbyTitle', 'standbySubtitle',
-      'goalCelebrationBanner', 'confettiCanvas', 'popupOverlay', 'popupBrickCard',
-      'popupLogo', 'popupBadge', 'popupBannerImage', 'popupTitle', 'popupAmount', 'popupNote',
+      'goalCelebrationBanner', 'bannerStageOverlay', 'confettiCanvas', 'popupOverlay', 'popupBrickCard',
+      'popupLogo', 'popupBadge', 'popupTitle', 'popupAmount', 'popupNote',
       'customFontStyle', 'mediaStageOverlay', 'mediaOrnateFrame', 'presentationVideo'
     ].forEach(id => {
       dom[id] = document.getElementById(id);
@@ -1526,10 +1591,11 @@ const DisplayApp = (() => {
     const dt = Math.min((now - state.lastFrameTime) / 1000, 0.1);
     state.lastFrameTime = now;
     const popupActive = dom.popupOverlay.classList.contains('is-visible');
+    const bannerActive = dom.bannerStageOverlay.classList.contains('active');
     const mediaActive = dom.mediaStageOverlay.classList.contains('active');
     const standbyActive = dom.standbyOverlay.classList.contains('active');
 
-    if (state.autoScrollEnabled && !popupActive && !mediaActive && !standbyActive && !document.hidden) {
+    if (state.autoScrollEnabled && !popupActive && !bannerActive && !mediaActive && !standbyActive && !document.hidden) {
       ['right', 'left'].forEach(side => {
         const vp = dom[side + 'WingViewport'];
         const tr = dom[side + 'WingTrack'];
@@ -1758,8 +1824,31 @@ const DisplayApp = (() => {
   }
 
   /* ========================================================================
-     Scheduled Atmosphere Banners Engine
+     Scheduled Atmosphere Banners Engine (Continuous Push-Carousel Sequence)
      ======================================================================== */
+  function enqueueBannerSequence(startIdx = 0) {
+    const items = Array.isArray(state.latestData?.banners?.items) ? state.latestData.banners.items : [];
+    if (items.length === 0) return;
+
+    for (let offset = 0; offset < items.length; offset++) {
+      const idx = (startIdx + offset) % items.length;
+      const item = items[idx];
+      if (!item) continue;
+      state.popupQueue.push({
+        id: Date.now() + offset,
+        type: 'banner',
+        badge: item.badge || 'כרזת אווירה',
+        title: item.title || 'כרזת אווירה',
+        amount: 0,
+        note: item.subtitle || '',
+        imageUrl: item.imageUrl || '',
+        duration: Number(item.duration) || 8,
+        timestamp: Math.floor(Date.now() / 1000)
+      });
+    }
+    state.autoBannerIndex = (startIdx + 1) % items.length;
+  }
+
   function syncAutoBannerSchedule(bannersCfg) {
     const enabled = Boolean(bannersCfg && bannersCfg.autoEnabled);
     const intervalMin = Math.max(1, Number(bannersCfg?.intervalMinutes) || 5);
@@ -1780,102 +1869,114 @@ const DisplayApp = (() => {
       const currentItems = Array.isArray(state.latestData?.banners?.items) ? state.latestData.banners.items : [];
       if (currentItems.length === 0) return;
       if (dom.standbyOverlay.classList.contains('active')) return;
-      if (state.popupActive || state.popupQueue.length > 0) return;
+      if (state.popupActive || state.bannerStageActive || state.popupQueue.length > 0) return;
 
-      const idx = state.autoBannerIndex % currentItems.length;
-      state.autoBannerIndex = (idx + 1) % currentItems.length;
-      const item = currentItems[idx];
-      if (!item || !item.title) return;
-
-      state.popupQueue.push({
-        id: Date.now(),
-        type: 'banner',
-        badge: item.badge || 'כרזת אווירה',
-        title: item.title,
-        amount: 0,
-        note: item.subtitle || '',
-        imageUrl: item.imageUrl || '',
-        duration: Number(item.duration) || 8,
-        timestamp: Math.floor(Date.now() / 1000)
-      });
+      enqueueBannerSequence(state.autoBannerIndex);
       processPopupQueue();
     }, intervalMin * 60 * 1000);
   }
+  function closeBannerStage(immediate = false) {
+    if (state.bannerTimer) {
+      clearTimeout(state.bannerTimer);
+      state.bannerTimer = null;
+    }
+    dom.bannerStageOverlay.classList.remove('active');
+    state.bannerStageActive = false;
+    state.activePopupType = '';
 
-  /* ========================================================================
-     Smart Popup & Banner Queue + Preemption + Docking Animation
-     ======================================================================== */
-  function renderLatestDock(donor) {
-    if (!donor) {
-      dom.latestDonorName.textContent = 'ממתין להתחייבות';
-      dom.latestDonorAmount.style.display = 'inline';
-      dom.latestDonorAmount.textContent = '₪0';
-      dom.latestDonorNote.style.display = 'none';
-      return;
-    }
-    dom.latestDonorName.textContent = donor.name || '';
-    if (Number(donor.pledged || 0) > 0) {
-      dom.latestDonorAmount.style.display = 'inline';
-      dom.latestDonorAmount.textContent = formatILS(donor.pledged);
-    } else {
-      dom.latestDonorAmount.style.display = 'none';
-    }
-    if (donor.note) {
-      dom.latestDonorNote.style.display = 'inline';
-      dom.latestDonorNote.textContent = '• ' + donor.note;
-    } else {
-      dom.latestDonorNote.style.display = 'none';
-    }
+    const cleanup = () => {
+      dom.bannerStageOverlay.innerHTML = '';
+      state.activeBannerSlideEl = null;
+    };
+
+    if (immediate) cleanup();
+    else setTimeout(cleanup, 460);
   }
 
-  function dockPopupToLatestCard(incomingDonor, onComplete) {
-    const card = dom.popupBrickCard;
-    const dock = dom.latestDonorDock;
-    const cardRect = card.getBoundingClientRect();
-    const dockRect = dock.getBoundingClientRect();
+  function showBannerWithPushTransition(banner) {
+    state.bannerStageActive = true;
+    state.activePopupType = 'banner';
 
-    if (cardRect.width > 0 && dockRect.width > 0) {
-      const dx = (dockRect.left + dockRect.width / 2) - (cardRect.left + cardRect.width / 2);
-      const dy = (dockRect.top + dockRect.height / 2) - (cardRect.top + cardRect.height / 2);
-      const sx = Math.max(0.25, dockRect.width / cardRect.width);
-      const sy = Math.max(0.2, dockRect.height / cardRect.height);
+    const slide = document.createElement('div');
+    slide.className = 'banner-slide enter-from-side';
 
-      dom.popupOverlay.classList.add('is-docking');
-      card.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
-      card.style.opacity = '0';
+    const imgUrl = String(banner.imageUrl || '').trim();
+    if (imgUrl) {
+      slide.innerHTML = `
+        <img class="banner-slide-ambient" src="${escapeHtml(imgUrl)}" alt="">
+        <div class="banner-slide-crisp-wrap">
+          <img class="banner-slide-crisp" src="${escapeHtml(imgUrl)}" alt="">
+        </div>
+      `;
     } else {
-      dom.popupOverlay.classList.remove('is-visible');
+      slide.innerHTML = `
+        <div class="banner-slide-text-card">
+          <div class="brick-corners"></div>
+          <div class="popup-badge">${escapeHtml(banner.badge || 'כרזת אווירה')}</div>
+          <div class="popup-title">${escapeHtml(banner.title || '')}</div>
+          ${banner.note ? `<div class="popup-note">${escapeHtml(banner.note)}</div>` : ''}
+        </div>
+      `;
     }
 
-    if (state.dockTimeout) clearTimeout(state.dockTimeout);
-    state.dockTimeout = setTimeout(() => {
-      dom.popupOverlay.classList.remove('is-visible', 'is-docking');
-      card.style.transform = '';
-      card.style.opacity = '';
+    const prevSlide = state.activeBannerSlideEl;
+    const isFirstEntry = !dom.bannerStageOverlay.classList.contains('active') || !prevSlide;
 
-      if (incomingDonor) {
-        state.latestDonorSnapshot = incomingDonor;
-        renderLatestDock(incomingDonor);
-        dock.classList.add('dock-flash');
-        setTimeout(() => dock.classList.remove('dock-flash'), 650);
+    dom.bannerStageOverlay.appendChild(slide);
+    dom.bannerStageOverlay.classList.add('active');
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (!isFirstEntry && prevSlide) {
+          prevSlide.classList.remove('is-current');
+          prevSlide.classList.add('exit-to-side');
+          setTimeout(() => {
+            if (prevSlide.parentNode) prevSlide.parentNode.removeChild(prevSlide);
+          }, 900);
+        }
+        slide.classList.remove('enter-from-side');
+        slide.classList.add('is-current');
+        state.activeBannerSlideEl = slide;
+      });
+    });
+
+    const durationMs = Math.max(3500, (Number(banner.duration) || 8) * 1000);
+    if (state.bannerTimer) clearTimeout(state.bannerTimer);
+    state.bannerTimer = setTimeout(() => {
+      const nextIsBanner = state.popupQueue.length > 0 && state.popupQueue[0].type === 'banner';
+      if (nextIsBanner) {
+        const nextBanner = state.popupQueue.shift();
+        showBannerWithPushTransition(nextBanner);
+      } else {
+        closeBannerStage(false);
+        setTimeout(processPopupQueue, 300);
       }
-      if (typeof onComplete === 'function') onComplete();
-    }, 730);
+    }, durationMs);
   }
 
   function preemptActiveBannerForPledge() {
-    if (!state.popupActive || state.activePopupType !== 'banner') return;
     if (state.latestData?.banners?.playFullOnPledge) return;
 
-    if (state.popupTimeout) {
-      clearTimeout(state.popupTimeout);
-      state.popupTimeout = null;
+    // Remove any remaining queued banners so pledge enters immediately
+    state.popupQueue = state.popupQueue.filter(item => item.type !== 'banner');
+
+    if (state.bannerStageActive) {
+      closeBannerStage(true);
+      setTimeout(processPopupQueue, 90);
+      return;
     }
-    dom.popupOverlay.classList.remove('is-visible', 'is-docking');
-    dom.popupBrickCard.classList.remove('is-atmosphere');
-    state.popupActive = false;
-    state.activePopupType = '';
-    setTimeout(processPopupQueue, 120);
+
+    if (state.popupActive && state.activePopupType === 'banner') {
+      if (state.popupTimeout) {
+        clearTimeout(state.popupTimeout);
+        state.popupTimeout = null;
+      }
+      dom.popupOverlay.classList.remove('is-visible', 'is-docking');
+      dom.popupBrickCard.classList.remove('is-atmosphere');
+      state.popupActive = false;
+      state.activePopupType = '';
+      setTimeout(processPopupQueue, 90);
+    }
   }
 
   function ingestPopups(data) {
@@ -1909,12 +2010,19 @@ const DisplayApp = (() => {
   }
 
   function processPopupQueue() {
-    if (state.popupActive || state.popupQueue.length === 0) return;
+    if (state.popupActive || state.bannerStageActive || state.popupQueue.length === 0) return;
 
     const mediaObj = state.latestData?.media;
     if (shouldShowMedia(mediaObj) && mediaObj.allowPopupsOverVideo === false) return;
 
-    const popup = state.popupQueue.shift();
+    const nextItem = state.popupQueue.shift();
+
+    if (nextItem.type === 'banner') {
+      showBannerWithPushTransition(nextItem);
+      return;
+    }
+
+    const popup = nextItem;
     state.popupActive = true;
     state.activePopupType = popup.type || 'pledge';
 
@@ -1923,52 +2031,32 @@ const DisplayApp = (() => {
     if (state.dockTimeout) clearTimeout(state.dockTimeout);
 
     dom.popupOverlay.classList.remove('is-docking');
-    card.classList.toggle('is-atmosphere', popup.type === 'banner');
+    card.classList.remove('is-atmosphere');
     card.style.transform = '';
     card.style.opacity = '';
 
-    const bannerImgUrl = popup.type === 'banner' ? String(popup.imageUrl || '').trim() : '';
-    const isFullImageBanner = Boolean(bannerImgUrl);
-    card.classList.toggle('has-banner-image', isFullImageBanner);
+    dom.popupLogo.style.display = state.appliedLogoUrl ? 'block' : 'none';
+    dom.popupNote.style.display = 'block';
 
-    if (isFullImageBanner) {
-      dom.popupBannerImage.src = bannerImgUrl;
-      dom.popupBannerImage.style.display = 'block';
-      dom.popupLogo.style.display = 'none';
-      dom.popupBadge.style.display = 'none';
-      dom.popupTitle.style.display = 'none';
-      dom.popupAmount.style.display = 'none';
-      dom.popupNote.style.display = 'none';
+    if (popup.type === 'custom') {
+      dom.popupBadge.textContent = 'הודעה מיוחדת';
+      dom.popupBadge.style.display = 'inline-flex';
     } else {
-      dom.popupBannerImage.removeAttribute('src');
-      dom.popupBannerImage.style.display = 'none';
-      dom.popupLogo.style.display = state.appliedLogoUrl ? 'block' : 'none';
-      dom.popupNote.style.display = 'block';
-
-      if (popup.type === 'banner') {
-        dom.popupBadge.textContent = popup.badge || 'כרזת אווירה';
-        dom.popupBadge.style.display = 'inline-flex';
-      } else if (popup.type === 'custom') {
-        dom.popupBadge.textContent = 'הודעה מיוחדת';
-        dom.popupBadge.style.display = 'inline-flex';
-      } else {
-        dom.popupBadge.textContent = 'התחייבות חדשה לבניין!';
-        dom.popupBadge.style.display = 'inline-flex';
-      }
-
-      dom.popupTitle.textContent = popup.title || '';
-      dom.popupTitle.style.display = 'block';
-
-      if (popup.amount && popup.amount > 0) {
-        dom.popupAmount.style.display = 'block';
-        dom.popupAmount.textContent = formatILS(popup.amount);
-      } else {
-        dom.popupAmount.style.display = 'none';
-      }
-
-      dom.popupNote.textContent = popup.note || '';
+      dom.popupBadge.textContent = 'התחייבות חדשה לבניין!';
+      dom.popupBadge.style.display = 'inline-flex';
     }
 
+    dom.popupTitle.textContent = popup.title || '';
+    dom.popupTitle.style.display = 'block';
+
+    if (popup.amount && popup.amount > 0) {
+      dom.popupAmount.style.display = 'block';
+      dom.popupAmount.textContent = formatILS(popup.amount);
+    } else {
+      dom.popupAmount.style.display = 'none';
+    }
+
+    dom.popupNote.textContent = popup.note || '';
     dom.popupOverlay.classList.add('is-visible');
 
     const hasBacklog = state.popupQueue.length > 0;
@@ -1976,10 +2064,8 @@ const DisplayApp = (() => {
       ? 4000
       : Math.max(3500, (Number(popup.duration) || 7) * 1000);
 
-    if (popup.type !== 'banner') {
-      playCelebrationChime();
-      launchConfetti(durationMs, 110);
-    }
+    playCelebrationChime();
+    launchConfetti(durationMs, 110);
 
     const incomingDonor = popup.type === 'pledge'
       ? { name: popup.title || '', pledged: Number(popup.amount || 0), note: popup.note || '' }
@@ -1995,11 +2081,6 @@ const DisplayApp = (() => {
       } else {
         dom.popupOverlay.classList.remove('is-visible');
         setTimeout(() => {
-          card.classList.remove('is-atmosphere', 'has-banner-image');
-          dom.popupBannerImage.removeAttribute('src');
-          dom.popupBannerImage.style.display = 'none';
-          dom.popupLogo.style.display = state.appliedLogoUrl ? 'block' : 'none';
-          dom.popupNote.style.display = 'block';
           state.popupActive = false;
           state.activePopupType = '';
           setTimeout(processPopupQueue, 250);
