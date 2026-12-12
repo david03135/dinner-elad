@@ -1323,6 +1323,7 @@ export async function onRequestPost({ request, env }) {
       return errorResponse('אין לך הרשאה לביצוע פעולה זו (מיועד למנהל ראשי בלבד)', 403);
     }
 
+    
     const handler = ACTION_HANDLERS[action];
     if (!handler) {
       return errorResponse('פעולה לא מוכרת', 400);
