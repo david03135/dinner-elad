@@ -8,7 +8,7 @@
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Password, X-File-Name, X-Action, X-Font-Target',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Password, X-File-Name, X-Action, X-Font-Target, X-Logo-Angle',
   'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0'
 };
 
@@ -140,6 +140,8 @@ function createDefaultData() {
     globalGoal: 1000000,
     highAmountThreshold: 25000,
     logoUrl: '',
+    logoRightUrl: '',
+    logoLeftUrl: '',
     bgUrl: '',
     fontDataUrl: '',
     headingFontFamily: 'Heebo',
@@ -277,10 +279,10 @@ async function saveData(env, data) {
   }
 }
 
-async function removeOldLogos(bucket) {
+async function removeOldLogos(bucket, prefix = 'logo') {
   if (!bucket) return;
   const exts = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'];
-  await Promise.all(exts.map(ext => bucket.delete(`logo.${ext}`).catch(() => {})));
+  await Promise.all(exts.map(ext => bucket.delete(`${prefix}.${ext}`).catch(() => {})));
 }
 
 /* ==========================================================================
@@ -418,11 +420,18 @@ async function handleBinaryUpload(headerAction, request, env, adminPass) {
   const contentType = request.headers.get('content-type') || profile.mimeMap[ext] || 'application/octet-stream';
   const adminActor = { role: 'admin', username: 'admin', displayName: 'מנהל ראשי' };
   const fontTarget = request.headers.get('x-font-target') === 'donor' ? 'donor' : 'heading';
+  const rawAngle = request.headers.get('x-logo-angle');
+  const logoAngle = (rawAngle === 'right' || rawAngle === 'left') ? rawAngle : 'front';
+  const logoAngleMeta = {
+    front: { prefix: 'logo', field: 'logoUrl', label: 'חזית' },
+    right: { prefix: 'logo_right', field: 'logoRightUrl', label: 'מוטה לימין' },
+    left: { prefix: 'logo_left', field: 'logoLeftUrl', label: 'מוטה לשמאל' }
+  }[logoAngle];
 
   let objectKey = '';
   if (headerAction === 'upload_logo_binary') {
-    await removeOldLogos(bucket);
-    objectKey = `logo.${ext}`;
+    await removeOldLogos(bucket, logoAngleMeta.prefix);
+    objectKey = `${logoAngleMeta.prefix}.${ext}`;
   } else if (headerAction === 'upload_font_binary') {
     objectKey = `font_${fontTarget}.${ext}`;
   } else {
@@ -444,10 +453,10 @@ async function handleBinaryUpload(headerAction, request, env, adminPass) {
   const fullUrl = `${publicBase}/${objectKey}?v=${Date.now()}`;
 
   if (headerAction === 'upload_logo_binary') {
-    data.logoUrl = fullUrl;
-    addLog(data, adminActor, 'settings', 'upload_logo', `הועלה לוגו חדש (${rawName})`);
+    data[logoAngleMeta.field] = fullUrl;
+    addLog(data, adminActor, 'settings', 'upload_logo', `הועלה לוגו (${logoAngleMeta.label}): ${rawName}`);
     await saveData(env, data);
-    return jsonResponse({ status: 'ok', logoUrl: fullUrl, size: putResult.size, data });
+    return jsonResponse({ status: 'ok', logoUrl: fullUrl, angle: logoAngle, size: putResult.size, data });
   }
 
   if (headerAction === 'upload_font_binary') {
@@ -485,10 +494,22 @@ const ACTION_HANDLERS = {
   },
 
   async update_settings({ req, env, data, authUser }) {
-    const prevSnapshot = {};
-    SETTINGS_SNAPSHOT_KEYS.forEach(k => {
-      prevSnapshot[k] = data[k];
-    });
+    const prevSnapshot = {
+      title: data.title,
+      subtitle: data.subtitle,
+      globalGoal: data.globalGoal,
+      highAmountThreshold: data.highAmountThreshold,
+      logoUrl: data.logoUrl,
+      bgUrl: data.bgUrl,
+      fontDataUrl: data.fontDataUrl,
+      headingFontFamily: data.headingFontFamily,
+      headingFontUrl: data.headingFontUrl,
+      donorFontFamily: data.donorFontFamily,
+      donorFontUrl: data.donorFontUrl,
+      cardOpacity: data.cardOpacity,
+      primaryColor: data.primaryColor,
+      accentColor: data.accentColor
+    };
 
     if (req.title !== undefined) data.title = String(req.title).trim();
     if (req.subtitle !== undefined) data.subtitle = String(req.subtitle).trim();
@@ -497,13 +518,14 @@ const ACTION_HANDLERS = {
       data.highAmountThreshold = Math.max(LIMITS.MIN_HIGH_THRESHOLD, Number(req.highAmountThreshold) || 25000);
     }
 
-    ['logoUrl', 'bgUrl', 'fontDataUrl', 'headingFontFamily', 'headingFontUrl', 'donorFontFamily', 'donorFontUrl'].forEach(field => {
+    ['logoUrl', 'logoRightUrl', 'logoLeftUrl', 'bgUrl', 'fontDataUrl', 'headingFontFamily', 'headingFontUrl', 'donorFontFamily', 'donorFontUrl'].forEach(field => {
       if (req[field] !== undefined) data[field] = String(req[field]).trim();
     });
 
-    if (data.logoUrl === '') {
-      await removeOldLogos(env['dinner-assets']);
-    }
+    const bucket = env['dinner-assets'];
+    if (req.logoUrl !== undefined && data.logoUrl === '') await removeOldLogos(bucket, 'logo');
+    if (req.logoRightUrl !== undefined && data.logoRightUrl === '') await removeOldLogos(bucket, 'logo_right');
+    if (req.logoLeftUrl !== undefined && data.logoLeftUrl === '') await removeOldLogos(bucket, 'logo_left');
 
     if (req.cardOpacity !== undefined) {
       data.cardOpacity = clamp(req.cardOpacity, 0, 100, 82);

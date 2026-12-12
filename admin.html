@@ -530,6 +530,45 @@ th {
   margin-bottom: 14px;
 }
 
+.logo-angles-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 8px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 980px) {
+  .logo-angles-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.logo-angle-card {
+  background: rgba(8, 16, 38, 0.65);
+  border: 1px dashed rgba(212, 175, 55, 0.42);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.logo-angle-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--gold-light);
+}
+
+.logo-angle-title svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
 .media-transport {
   display: flex;
   flex-wrap: wrap;
@@ -1134,10 +1173,7 @@ th {
         <div class="upload-zone" style="margin-top:8px;">
           <input type="file" id="logoFileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" style="display:none;">
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-            <button type="button" class="btn btn-outline" id="triggerLogoBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              <span>העלה קובץ לוגו לענן (PNG/SVG/WebP)</span>
-            </button>
+            <button type="button" class="btn btn-outline" id="triggerLogoBtn">העלה קובץ לוגו לענן (PNG/SVG/WebP)</button>
             <button type="button" class="btn btn-danger btn-sm" id="clearLogoBtn">הסר לוגו</button>
           </div>
           <div class="form-group" style="margin-bottom:8px;">
@@ -1606,6 +1642,10 @@ const AdminApp = (() => {
       'setPrimaryColor', 'resetPrimaryBtn', 'setAccentColor', 'resetAccentBtn',
       'logoFileInput', 'triggerLogoBtn', 'clearLogoBtn', 'setLogoUrl',
       'openLogoUrlBtn', 'logoPreviewWrap', 'logoPreviewImg', 'logoPreviewStatus',
+      'logoRightFileInput', 'triggerLogoRightBtn', 'clearLogoRightBtn', 'setLogoRightUrl',
+      'openLogoRightUrlBtn', 'logoRightPreviewWrap', 'logoRightPreviewImg', 'logoRightPreviewStatus',
+      'logoLeftFileInput', 'triggerLogoLeftBtn', 'clearLogoLeftBtn', 'setLogoLeftUrl',
+      'openLogoLeftUrlBtn', 'logoLeftPreviewWrap', 'logoLeftPreviewImg', 'logoLeftPreviewStatus',
       'saveSettingsBtn', 'setHeadingFontFamily', 'headingFontFileInput',
       'triggerHeadingFontBtn', 'clearHeadingFontBtn', 'setHeadingFontUrl',
       'setDonorFontFamily', 'donorFontFileInput', 'triggerDonorFontBtn',
@@ -2024,14 +2064,57 @@ const AdminApp = (() => {
     }).join('');
   }
 
-  function updateLogoPreview() {
-    const url = dom.setLogoUrl.value.trim();
+  const LOGO_SLOTS = [
+    {
+      angle: 'front',
+      label: 'חזית',
+      inputEl: 'logoFileInput',
+      triggerBtn: 'triggerLogoBtn',
+      clearBtn: 'clearLogoBtn',
+      urlInput: 'setLogoUrl',
+      openBtn: 'openLogoUrlBtn',
+      wrap: 'logoPreviewWrap',
+      img: 'logoPreviewImg',
+      status: 'logoPreviewStatus'
+    },
+    {
+      angle: 'right',
+      label: 'ימין',
+      inputEl: 'logoRightFileInput',
+      triggerBtn: 'triggerLogoRightBtn',
+      clearBtn: 'clearLogoRightBtn',
+      urlInput: 'setLogoRightUrl',
+      openBtn: 'openLogoRightUrlBtn',
+      wrap: 'logoRightPreviewWrap',
+      img: 'logoRightPreviewImg',
+      status: 'logoRightPreviewStatus'
+    },
+    {
+      angle: 'left',
+      label: 'שמאל',
+      inputEl: 'logoLeftFileInput',
+      triggerBtn: 'triggerLogoLeftBtn',
+      clearBtn: 'clearLogoLeftBtn',
+      urlInput: 'setLogoLeftUrl',
+      openBtn: 'openLogoLeftUrlBtn',
+      wrap: 'logoLeftPreviewWrap',
+      img: 'logoLeftPreviewImg',
+      status: 'logoLeftPreviewStatus'
+    }
+  ];
+
+  function updateLogoPreview(slot) {
+    if (!slot) {
+      LOGO_SLOTS.forEach(s => updateLogoPreview(s));
+      return;
+    }
+    const url = dom[slot.urlInput].value.trim();
     if (url) {
-      dom.logoPreviewImg.src = url;
-      dom.logoPreviewWrap.style.display = 'flex';
-      dom.logoPreviewStatus.textContent = 'לוגו פעיל';
+      dom[slot.img].src = url;
+      dom[slot.wrap].style.display = 'flex';
+      dom[slot.status].textContent = 'פעיל';
     } else {
-      dom.logoPreviewWrap.style.display = 'none';
+      dom[slot.wrap].style.display = 'none';
     }
   }
 
@@ -2057,6 +2140,8 @@ const AdminApp = (() => {
       dom.setPrimaryColor.value = data.primaryColor || '#0b142e';
       dom.setAccentColor.value = data.accentColor || '#e2be65';
       dom.setLogoUrl.value = data.logoUrl || '';
+      dom.setLogoRightUrl.value = data.logoRightUrl || '';
+      dom.setLogoLeftUrl.value = data.logoLeftUrl || '';
       updateLogoPreview();
 
       dom.setHeadingFontFamily.value = data.headingFontFamily || 'Heebo';
@@ -2669,29 +2754,32 @@ const AdminApp = (() => {
     // Tab 4: Settings, Branding, Fonts, Operators, Import & Backup
     dom.resetPrimaryBtn.addEventListener('click', () => { dom.setPrimaryColor.value = '#0b142e'; });
     dom.resetAccentBtn.addEventListener('click', () => { dom.setAccentColor.value = '#e2be65'; });
-    dom.setLogoUrl.addEventListener('input', updateLogoPreview);
-    dom.openLogoUrlBtn.addEventListener('click', () => {
-      const url = dom.setLogoUrl.value.trim();
-      if (url) window.open(url, '_blank');
-    });
-    dom.clearLogoBtn.addEventListener('click', () => {
-      dom.setLogoUrl.value = '';
-      updateLogoPreview();
-    });
-    dom.triggerLogoBtn.addEventListener('click', () => dom.logoFileInput.click());
-    dom.logoFileInput.addEventListener('change', async () => {
-      const file = dom.logoFileInput.files[0];
-      if (!file) return;
-      showToast('מעבד ומעלה לוגו לענן...');
-      try {
-        const opt = await Utils.optimizeHighResLogo(file);
-        const json = await ApiClient.uploadBinary('upload_logo_binary', opt.blob, opt.name, opt.type);
-        dom.setLogoUrl.value = json.logoUrl;
-        applyData(json.data);
-        showToast('הלוגו הועלה ונשמר בהצלחה!');
-      } catch (e) {
-        showToast(e.message);
-      }
+
+    LOGO_SLOTS.forEach(slot => {
+      dom[slot.urlInput].addEventListener('input', () => updateLogoPreview(slot));
+      dom[slot.openBtn].addEventListener('click', () => {
+        const url = dom[slot.urlInput].value.trim();
+        if (url) window.open(url, '_blank');
+      });
+      dom[slot.clearBtn].addEventListener('click', () => {
+        dom[slot.urlInput].value = '';
+        updateLogoPreview(slot);
+      });
+      dom[slot.triggerBtn].addEventListener('click', () => dom[slot.inputEl].click());
+      dom[slot.inputEl].addEventListener('change', async () => {
+        const file = dom[slot.inputEl].files[0];
+        if (!file) return;
+        showToast(`מעבד ומעלה לוגו (${slot.label}) לענן...`);
+        try {
+          const opt = await Utils.optimizeHighResLogo(file);
+          const json = await ApiClient.uploadBinary('upload_logo_binary', opt.blob, opt.name, opt.type, { 'X-Logo-Angle': slot.angle });
+          dom[slot.urlInput].value = json.logoUrl;
+          applyData(json.data);
+          showToast(`לוגו (${slot.label}) הועלה ונשמר בהצלחה!`);
+        } catch (e) {
+          showToast(e.message);
+        }
+      });
     });
 
     dom.saveSettingsBtn.addEventListener('click', async () => {
@@ -2704,7 +2792,9 @@ const AdminApp = (() => {
           highAmountThreshold: Number(dom.setHighThreshold.value) || 25000,
           primaryColor: dom.setPrimaryColor.value,
           accentColor: dom.setAccentColor.value,
-          logoUrl: dom.setLogoUrl.value.trim()
+          logoUrl: dom.setLogoUrl.value.trim(),
+          logoRightUrl: dom.setLogoRightUrl.value.trim(),
+          logoLeftUrl: dom.setLogoLeftUrl.value.trim()
         });
         applyData(res.data);
         showToast('ההגדרות והמיתוג נשמרו בשרת!');
