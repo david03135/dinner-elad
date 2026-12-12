@@ -443,7 +443,7 @@ async function handleBinaryUpload(headerAction, request, env, adminPass) {
   } else if (headerAction === 'upload_font_binary') {
     objectKey = `font_${fontTarget}.${ext}`;
   } else if (headerAction === 'upload_banner_binary') {
-    objectKey = `banners/banner_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+    objectKey = `banners/banner_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
   } else {
     objectKey = `presentation.${ext}`;
   }
@@ -489,7 +489,7 @@ async function handleBinaryUpload(headerAction, request, env, adminPass) {
     const duration = clamp(request.headers.get('x-banner-duration'), 3, 45, 8);
 
     bannersCfg.items.push({
-      id: `bnr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: `bnr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       badge: cleanBadge,
       title: cleanTitle,
       subtitle: cleanSubtitle,

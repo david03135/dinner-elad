@@ -860,8 +860,28 @@ body {
 }
 
 .popup-brick-card.has-banner-image {
-  max-width: 960px;
-  padding: 22px 26px;
+  max-width: min(92vw, 1380px);
+  width: auto;
+  padding: 6px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold-main) 50%, var(--gold-deep) 100%);
+  border: none;
+}
+
+.popup-brick-card.has-banner-image .brick-corners {
+  display: none;
+}
+
+.popup-banner-image {
+  display: none;
+  max-width: calc(92vw - 12px);
+  max-height: 86vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 11px;
+  margin: 0 auto;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.85);
 }
 
 .popup-banner-image {
@@ -1908,37 +1928,47 @@ const DisplayApp = (() => {
     card.style.opacity = '';
 
     const bannerImgUrl = popup.type === 'banner' ? String(popup.imageUrl || '').trim() : '';
-    card.classList.toggle('has-banner-image', Boolean(bannerImgUrl));
-    if (bannerImgUrl) {
+    const isFullImageBanner = Boolean(bannerImgUrl);
+    card.classList.toggle('has-banner-image', isFullImageBanner);
+
+    if (isFullImageBanner) {
       dom.popupBannerImage.src = bannerImgUrl;
       dom.popupBannerImage.style.display = 'block';
+      dom.popupLogo.style.display = 'none';
+      dom.popupBadge.style.display = 'none';
+      dom.popupTitle.style.display = 'none';
+      dom.popupAmount.style.display = 'none';
+      dom.popupNote.style.display = 'none';
     } else {
       dom.popupBannerImage.removeAttribute('src');
       dom.popupBannerImage.style.display = 'none';
+      dom.popupLogo.style.display = state.appliedLogoUrl ? 'block' : 'none';
+      dom.popupNote.style.display = 'block';
+
+      if (popup.type === 'banner') {
+        dom.popupBadge.textContent = popup.badge || 'כרזת אווירה';
+        dom.popupBadge.style.display = 'inline-flex';
+      } else if (popup.type === 'custom') {
+        dom.popupBadge.textContent = 'הודעה מיוחדת';
+        dom.popupBadge.style.display = 'inline-flex';
+      } else {
+        dom.popupBadge.textContent = 'התחייבות חדשה לבניין!';
+        dom.popupBadge.style.display = 'inline-flex';
+      }
+
+      dom.popupTitle.textContent = popup.title || '';
+      dom.popupTitle.style.display = 'block';
+
+      if (popup.amount && popup.amount > 0) {
+        dom.popupAmount.style.display = 'block';
+        dom.popupAmount.textContent = formatILS(popup.amount);
+      } else {
+        dom.popupAmount.style.display = 'none';
+      }
+
+      dom.popupNote.textContent = popup.note || '';
     }
 
-    if (popup.type === 'banner') {
-      dom.popupBadge.textContent = popup.badge || 'כרזת אווירה';
-      dom.popupBadge.style.display = bannerImgUrl ? 'none' : 'inline-flex';
-    } else if (popup.type === 'custom') {
-      dom.popupBadge.textContent = 'הודעה מיוחדת';
-      dom.popupBadge.style.display = 'inline-flex';
-    } else {
-      dom.popupBadge.textContent = 'התחייבות חדשה לבניין!';
-      dom.popupBadge.style.display = 'inline-flex';
-    }
-
-    dom.popupTitle.textContent = popup.title || '';
-    dom.popupTitle.style.display = (bannerImgUrl && popup.title === 'כרזת אווירה') ? 'none' : 'block';
-
-    if (popup.amount && popup.amount > 0) {
-      dom.popupAmount.style.display = 'block';
-      dom.popupAmount.textContent = formatILS(popup.amount);
-    } else {
-      dom.popupAmount.style.display = 'none';
-    }
-
-    dom.popupNote.textContent = popup.note || '';
     dom.popupOverlay.classList.add('is-visible');
 
     const hasBacklog = state.popupQueue.length > 0;
@@ -1968,6 +1998,8 @@ const DisplayApp = (() => {
           card.classList.remove('is-atmosphere', 'has-banner-image');
           dom.popupBannerImage.removeAttribute('src');
           dom.popupBannerImage.style.display = 'none';
+          dom.popupLogo.style.display = state.appliedLogoUrl ? 'block' : 'none';
+          dom.popupNote.style.display = 'block';
           state.popupActive = false;
           state.activePopupType = '';
           setTimeout(processPopupQueue, 250);

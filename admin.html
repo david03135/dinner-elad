@@ -889,7 +889,7 @@ th {
               <label>שורת משנה / מסר מעורר השראה</label>
               <input type="text" id="newBannerSubtitle" placeholder="לדוגמה: כל לב שותף בבניין הגדול">
             </div>
-            <input type="file" id="bannerFileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" style="display:none;">
+            <input type="file" id="bannerFileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" multiple style="display:none;">
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn btn-gold btn-sm" id="addBannerBtn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -897,7 +897,7 @@ th {
               </button>
               <button type="button" class="btn btn-outline btn-sm" id="triggerBannerFileBtn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                <span>העלה כרזה מקובץ תמונה</span>
+                <span>העלה כרזות מקבצים (ניתן לבחור יחד)</span>
               </button>
             </div>
           </div>
@@ -2548,24 +2548,41 @@ const AdminApp = (() => {
 
     dom.triggerBannerFileBtn.addEventListener('click', () => dom.bannerFileInput.click());
     dom.bannerFileInput.addEventListener('change', async () => {
-      const file = dom.bannerFileInput.files[0];
-      if (!file) return;
-      showToast('מעלה קובץ כרזת אווירה לענן...');
+      const files = Array.from(dom.bannerFileInput.files || []);
+      if (files.length === 0) return;
+
+      const customTitle = files.length === 1 ? dom.newBannerTitle.value.trim() : '';
+      const customSubtitle = files.length === 1 ? dom.newBannerSubtitle.value.trim() : '';
+      const badge = dom.newBannerBadge.value.trim() || 'כרזת אווירה';
+      const duration = String(Number(dom.newBannerDuration.value) || 8);
+
+      dom.triggerBannerFileBtn.disabled = true;
+      let uploadedCount = 0;
+      let latestData = null;
+
       try {
-        const opt = await Utils.optimizeHighResLogo(file);
-        const json = await ApiClient.uploadBinary('upload_banner_binary', opt.blob, opt.name, opt.type, {
-          'X-Banner-Title': encodeURIComponent(dom.newBannerTitle.value.trim()),
-          'X-Banner-Subtitle': encodeURIComponent(dom.newBannerSubtitle.value.trim()),
-          'X-Banner-Badge': encodeURIComponent(dom.newBannerBadge.value.trim() || 'כרזת אווירה'),
-          'X-Banner-Duration': String(Number(dom.newBannerDuration.value) || 8)
-        });
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          showToast(`מעלה כרזה ${i + 1} מתוך ${files.length}...`);
+          const opt = await Utils.optimizeHighResLogo(file);
+          const json = await ApiClient.uploadBinary('upload_banner_binary', opt.blob, opt.name, opt.type, {
+            'X-Banner-Title': encodeURIComponent(customTitle),
+            'X-Banner-Subtitle': encodeURIComponent(customSubtitle),
+            'X-Banner-Badge': encodeURIComponent(badge),
+            'X-Banner-Duration': duration
+          });
+          uploadedCount++;
+          latestData = json.data;
+        }
         dom.newBannerTitle.value = '';
         dom.newBannerSubtitle.value = '';
-        applyData(json.data);
-        showToast('כרזת האווירה הועלתה ונשמרה במאגר!');
+        if (latestData) applyData(latestData);
+        showToast(uploadedCount > 1 ? `${uploadedCount} כרזות אווירה הועלו ונשמרו בהצלחה!` : 'כרזת האווירה הועלתה ונשמרה במאגר!');
       } catch (e) {
-        showToast(e.message);
+        if (latestData) applyData(latestData);
+        showToast(`הועלו ${uploadedCount} קבצים. שגיאה: ${e.message}`);
       } finally {
+        dom.triggerBannerFileBtn.disabled = false;
         dom.bannerFileInput.value = '';
       }
     });
