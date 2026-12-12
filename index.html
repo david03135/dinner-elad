@@ -1318,6 +1318,8 @@ const DisplayApp = (() => {
     autoBannerTimer: null,
     autoBannerSignature: '',
     autoBannerIndex: 0,
+    lastBannerStopCommandId: 0,
+    reportedBannerPlaying: null,
     lastMediaCommandId: 0,
     lastAppliedMedia: null,
     serverTimeOffsetMs: 0,
@@ -1941,6 +1943,7 @@ const DisplayApp = (() => {
     dom.bannerStageOverlay.classList.remove('active');
     state.bannerStageActive = false;
     state.activePopupType = '';
+    reportBannerPlaybackState(false);
 
     const cleanup = () => {
       dom.bannerStageOverlay.innerHTML = '';
@@ -1951,9 +1954,24 @@ const DisplayApp = (() => {
     else setTimeout(cleanup, 460);
   }
 
+  function reportBannerPlaybackState(isPlaying) {
+    if (!state.isMainScreen) return;
+    if (state.reportedBannerPlaying === isPlaying) return;
+    state.reportedBannerPlaying = isPlaying;
+    fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Action': 'report_banner_state'
+      },
+      body: JSON.stringify({ isPlayingNow: isPlaying })
+    }).catch(() => {});
+  }
+
   function showBannerWithPushTransition(banner) {
     state.bannerStageActive = true;
     state.activePopupType = 'banner';
+    reportBannerPlaybackState(true);
 
     const slide = document.createElement('div');
     slide.className = 'banner-slide enter-from-side';
@@ -2248,6 +2266,16 @@ const DisplayApp = (() => {
     dom.standbyOverlay.classList.toggle('active', Boolean(standby.active));
 
     syncAutoBannerSchedule(data.banners || null);
+    const stopCmdId = Number(data.banners?.stopCommandId) || 0;
+    if (stopCmdId && stopCmdId !== state.lastBannerStopCommandId) {
+      state.lastBannerStopCommandId = stopCmdId;
+      state.popupQueue = state.popupQueue.filter(item => item.type !== 'banner');
+      if (state.bannerStageActive) {
+        closeBannerStage(true);
+        setTimeout(processPopupQueue, 90);
+      }
+    }
+
     updateCountdownDisplay();
     applyMediaState(data.media || null, false);
     ingestPopups(data);

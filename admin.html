@@ -1921,9 +1921,32 @@ const AdminApp = (() => {
     if (prevQuickVal && items.some(b => b.id === prevQuickVal)) {
       dom.quickBannerSelect.value = prevQuickVal;
     }
-    dom.quickTriggerBannerBtn.disabled = items.length === 0;
-    if (dom.quickTriggerAllBannersBtn) dom.quickTriggerAllBannersBtn.disabled = items.length === 0;
-    if (dom.settingsTriggerAllBannersBtn) dom.settingsTriggerAllBannersBtn.disabled = items.length === 0;
+
+    const isPlayingNow = Boolean(banners.isPlayingNow);
+    dom.quickTriggerBannerBtn.disabled = items.length === 0 && !isPlayingNow;
+
+    const updateToggleBtn = btn => {
+      if (!btn) return;
+      btn.disabled = items.length === 0 && !isPlayingNow;
+      if (isPlayingNow) {
+        btn.classList.remove('btn-gold', 'btn-outline');
+        btn.classList.add('btn-danger');
+        btn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+          <span>עצור הצגת כרזות</span>
+        `;
+      } else {
+        btn.classList.remove('btn-danger', 'btn-outline');
+        btn.classList.add('btn-gold');
+        btn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+          <span>דחוף את כל הכרזות לפי הסדר</span>
+        `;
+      }
+    };
+
+    updateToggleBtn(dom.quickTriggerAllBannersBtn);
+    updateToggleBtn(dom.settingsTriggerAllBannersBtn);
 
     if (!dom.bannersTableBody) return;
     if (items.length === 0) {
@@ -2325,6 +2348,24 @@ const AdminApp = (() => {
     }
   }
 
+  async function stopBannersDisplay() {
+    try {
+      const res = await ApiClient.call({ action: 'stop_banners' });
+      applyData(res.data, true);
+      showToast('הצגת כרזות האווירה הופסקה!');
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  async function toggleAllBannersOrStop() {
+    if (state.data?.banners?.isPlayingNow) {
+      await stopBannersDisplay();
+    } else {
+      await triggerAllBannersInOrder();
+    }
+  }
+
   async function sendMediaCommand(partial) {
     const current = state.data?.media || {};
     const payload = {
@@ -2442,10 +2483,10 @@ const AdminApp = (() => {
       if (id) triggerBannerById(id);
     });
     if (dom.quickTriggerAllBannersBtn) {
-      dom.quickTriggerAllBannersBtn.addEventListener('click', triggerAllBannersInOrder);
+      dom.quickTriggerAllBannersBtn.addEventListener('click', toggleAllBannersOrStop);
     }
     if (dom.settingsTriggerAllBannersBtn) {
-      dom.settingsTriggerAllBannersBtn.addEventListener('click', triggerAllBannersInOrder);
+      dom.settingsTriggerAllBannersBtn.addEventListener('click', toggleAllBannersOrStop);
     }
 
     // Tab 1: Goals & Quick Add

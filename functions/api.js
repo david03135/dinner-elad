@@ -136,6 +136,8 @@ function createDefaultBanners() {
     intervalMinutes: 5,
     playFullOnPledge: false,
     currentIndex: 0,
+    isPlayingNow: false,
+    stopCommandId: 0,
     items: [
       {
         id: 'bnr_default_1',
@@ -538,15 +540,16 @@ const ACTION_HANDLERS = {
     if (req.subtitle !== undefined) data.subtitle = String(req.subtitle).trim();
     if (req.globalGoal !== undefined) data.globalGoal = Math.max(0, Number(req.globalGoal) || 0);
     if (req.highAmountThreshold !== undefined) {
-      data.highAmountThreshold = Math.max(LIMITS.MIN_HIGH_THRESHOLD, Number(req.highAmountThreshold) || 25000);
-    }
-
-    ['logoUrl', 'bgUrl', 'fontDataUrl', 'headingFontFamily', 'headingFontUrl', 'donorFontFamily', 'donorFontUrl'].forEach(field => {
-      if (req[field] !== undefined) data[field] = String(req[field]).trim();
-    });
-
-    if (data.logoUrl === '') {
-      await removeOldLogos(env['dinner-assets']);
+const OPERATOR_ALLOWED_ACTIONS = new Set([
+  'auth',
+  'poll_admin',
+  'update_pledge',
+  'save_fundraiser',
+  'undo_last_action',
+  'trigger_banner',
+  'stop_banners',
+  'report_banner_state'
+]);
     }
 
     if (req.cardOpacity !== undefined) {
@@ -647,6 +650,8 @@ const ACTION_HANDLERS = {
     }
 
     if (triggerAll) {
+      bannersCfg.isPlayingNow = true;
+      data.banners = bannersCfg;
       items.forEach((item, idx) => {
         const pop = buildPopup(
           'banner',
@@ -676,12 +681,14 @@ const ACTION_HANDLERS = {
       const idx = Math.abs(Number(bannersCfg.currentIndex) || 0) % items.length;
       chosen = items[idx];
       bannersCfg.currentIndex = (idx + 1) % items.length;
-      data.banners = bannersCfg;
     }
 
     if (!chosen) {
       return errorResponse('כרזת האווירה המבוקשת לא נמצאה', 404);
     }
+
+    bannersCfg.isPlayingNow = true;
+    data.banners = bannersCfg;
 
     const pop = buildPopup(
       'banner',
@@ -696,6 +703,24 @@ const ACTION_HANDLERS = {
     addLog(data, authUser, 'popup', 'trigger_banner', `שוגרה כרזת אווירה: "${chosen.title}"`);
     await saveData(env, data);
     return jsonResponse({ status: 'ok', user: authUser, bannerTitle: chosen.title, data: sanitizeForRole(data, authUser) });
+  },
+
+  async stop_banners({ env, data, authUser }) {
+    const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
+    bannersCfg.isPlayingNow = false;
+    bannersCfg.stopCommandId = Date.now();
+    data.banners = bannersCfg;
+
+    if (Array.isArray(data.popupQueue)) {
+      data.popupQueue = data.popupQueue.filter(item => item && item.type !== 'banner');
+    }
+    if (data.popup && data.popup.type === 'banner') {
+      data.popup = createDefaultPopup();
+    }
+
+    addLog(data, authUser, 'popup', 'stop_banners', 'הצגת כרזות האווירה הופסקה מיידית');
+    await saveData(env, data);
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
   },
 
   async manage_operators({ req, env, data, authUser }) {
@@ -1247,6 +1272,21 @@ export async function onRequestGet({ env }) {
 
 export async function onRequestPost({ request, env }) {
   try {
+    const headerAction = request.headers.get('x-action') || '';
+    if (headerAction === 'report_banner_state') {
+      let req = {};
+      try { req = await request.json(); } catch (e) {}
+      const data = await loadData(env);
+      const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
+      const nextPlaying = Boolean(req.isPlayingNow);
+      if (bannersCfg.isPlayingNow !== nextPlaying) {
+        bannersCfg.isPlayingNow = nextPlaying;
+        data.banners = bannersCfg;
+        await saveData(env, data);
+      }
+      return jsonResponse({ status: 'ok' });
+    }
+
     const adminPass = String(env.ADMIN_PASSWORD || '').trim();
     if (!adminPass) {
       return errorResponse('משתנה סביבה ADMIN_PASSWORD לא הוגדר בשרת', 500);
