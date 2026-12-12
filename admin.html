@@ -131,7 +131,8 @@ body {
   box-shadow: 0 0 8px #ef4444;
 }
 
-.role-pill {
+.role-pill,
+.live-timer-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -142,6 +143,18 @@ body {
   background: rgba(212, 175, 55, 0.15);
   border: 1px solid var(--border);
   color: var(--gold-light);
+}
+
+.live-timer-pill {
+  display: none;
+  font-variant-numeric: tabular-nums;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+.live-timer-pill.active {
+  display: inline-flex;
 }
 
 .nav-tabs,
@@ -410,6 +423,18 @@ input[type="color"] {
   background: rgba(212, 175, 55, 0.22);
 }
 
+.banner-quick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: rgba(212, 175, 55, 0.09);
+  border: 1px solid rgba(212, 175, 55, 0.36);
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+
 /* ==========================================================================
    Tables, Feeds, Media Controls & Modals
    ========================================================================== */
@@ -604,19 +629,26 @@ th {
         <span class="conn-dot"></span>
         <span id="connStatusText">מחובר לשרת</span>
       </span>
+      <span class="live-timer-pill" id="topbarTimerPill">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
+        <span id="topbarTimerText">00:00</span>
+      </span>
       <span class="role-pill" id="userRoleBadge">מנהל ראשי</span>
       <span id="liveSummaryBadge" style="color:var(--gold-light); font-weight:700;"></span>
       <a href="index.html" target="_blank" class="btn btn-outline btn-sm">
         <span>פתח מסך ראשי</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
       </a>
-      <button type="button" class="btn btn-danger btn-sm" id="logoutBtn">יציאה</button>
+      <button type="button" class="btn btn-danger btn-sm" id="logoutBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>יציאה</span>
+      </button>
     </div>
   </header>
 
   <nav class="nav-tabs" id="navTabs">
     <button type="button" class="tab-btn active" data-tab="goalsTab">1. עדכון יעדים והוספת מתרים</button>
-    <button type="button" class="tab-btn admin-only" data-tab="popupTab">2. הודעות, טיימר ומצב המתנה</button>
+    <button type="button" class="tab-btn admin-only" data-tab="popupTab">2. הודעות, כרזות אווירה וטיימר</button>
     <button type="button" class="tab-btn admin-only" data-tab="presentationTab">3. הקרנת מצגת / וידאו</button>
     <button type="button" class="tab-btn admin-only" data-tab="settingsTab">4. הגדרות, מיתוג, מקלידים ונתונים</button>
     <button type="button" class="tab-btn admin-only" data-tab="logsTab">5. יומן פעולות (לוג)</button>
@@ -624,6 +656,21 @@ th {
 
   <!-- TAB 1: Goals & Quick Add -->
   <section id="goalsTab" class="tab-panel active">
+    <!-- Quick Atmosphere Banner Bar (Available to both Admin and Operators) -->
+    <div class="banner-quick-bar">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--gold-light)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <strong style="color:var(--gold-light);">שיגור כרזת אווירה למסך הראשי:</strong>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <select id="quickBannerSelect" style="width:auto; min-width:240px; padding:6px 12px;"></select>
+        <button type="button" class="btn btn-outline btn-sm" id="quickTriggerBannerBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span>הקפץ כרזה כעת</span>
+        </button>
+      </div>
+    </div>
+
     <div class="grid-2">
       <!-- Right Card: Update Existing Pledger -->
       <div class="card">
@@ -782,8 +829,81 @@ th {
     </div>
   </section>
 
-  <!-- TAB 2: Popups, Timer & Standby -->
+  <!-- TAB 2: Popups, Atmosphere Banners, Timer & Standby -->
   <section id="popupTab" class="tab-panel">
+    <!-- Atmosphere Banners Management Card -->
+    <div class="card">
+      <h2>
+        <span>כרזות אווירה מחזוריות ומתפרצות למסך הראשי</span>
+        <span id="bannersAutoStatusBadge" style="font-size:0.84rem; color:var(--muted);">הפעלה אוטומטית: כבויה</span>
+      </h2>
+
+      <div class="grid-2" style="margin-bottom:14px;">
+        <div class="upload-zone" style="margin-bottom:0;">
+          <strong style="color:var(--gold-light); display:block; margin-bottom:10px;">הגדרות תזמון והתנהגות בזמן תרומה</strong>
+          <label class="checkbox-row" style="margin-top:0;">
+            <input type="checkbox" id="bannersAutoEnabled">
+            <span>הפעל הקפצת כרזות אווירה אוטומטית כל מספר דקות</span>
+          </label>
+          <div class="form-group">
+            <label>תדירות הופעה אוטומטית (בדקות)</label>
+            <input type="number" id="bannersIntervalMin" value="5" min="1" max="60">
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="bannersPlayFullOnPledge">
+            <span>הצג כרזות אווירה במלואן (אם לא מסומן — תרומה חדשה מחליפה מיד את הכרזה)</span>
+          </label>
+          <div>
+            <button type="button" class="btn btn-gold btn-sm" id="saveBannerSettingsBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>שמור הגדרות כרזות</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="upload-zone" style="margin-bottom:0;">
+          <strong style="color:var(--gold-light); display:block; margin-bottom:10px;">הוספת כרזת אווירה חדשה למאגר</strong>
+          <div class="row-inputs">
+            <div class="form-group">
+              <label>תגית עליונה (Badge)</label>
+              <input type="text" id="newBannerBadge" value="כרזת אווירה" placeholder="לדוגמה: שותפים לדרך">
+            </div>
+            <div class="form-group">
+              <label>משך הצגה (שניות)</label>
+              <input type="number" id="newBannerDuration" value="8" min="3" max="45">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>כותרת ראשית של הכרזה *</label>
+            <input type="text" id="newBannerTitle" placeholder="לדוגמה: יחד בונים את היכל התורה!">
+          </div>
+          <div class="form-group">
+            <label>שורת משנה / מסר מעורר השראה</label>
+            <input type="text" id="newBannerSubtitle" placeholder="לדוגמה: כל לב שותף בבניין הגדול">
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="addBannerBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>הוסף כרזה למאגר</span>
+          </button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>תגית</th>
+              <th>כותרת הכרזה</th>
+              <th>תת-כותרת</th>
+              <th>משך</th>
+              <th>פעולות</th>
+            </tr>
+          </thead>
+          <tbody id="bannersTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="grid-2">
       <div class="card">
         <h2>שיגור הודעה כללית / פופ-אפ חופשי למסך הראשי</h2>
@@ -828,8 +948,14 @@ th {
             </div>
           </div>
           <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-gold" id="startTimerBtn">הפעל טיימר על המסך</button>
-            <button type="button" class="btn btn-danger" id="stopTimerBtn">עצור והסתר טיימר</button>
+            <button type="button" class="btn btn-gold" id="startTimerBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
+              <span>הפעל טיימר על המסך</span>
+            </button>
+            <button type="button" class="btn btn-danger" id="stopTimerBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+              <span>עצור והסתר טיימר</span>
+            </button>
           </div>
         </div>
 
@@ -849,8 +975,14 @@ th {
             </div>
           </div>
           <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-gold" id="enableStandbyBtn">הפעל מסך המתנה (הסתר לבנים)</button>
-            <button type="button" class="btn btn-outline" id="disableStandbyBtn">כבה וחזור ללוח התורמים</button>
+            <button type="button" class="btn btn-gold" id="enableStandbyBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              <span>הפעל מסך המתנה (הסתר לבנים)</span>
+            </button>
+            <button type="button" class="btn btn-outline" id="disableStandbyBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+              <span>כבה וחזור ללוח התורמים</span>
+            </button>
           </div>
         </div>
       </div>
@@ -1002,7 +1134,10 @@ th {
         <div class="upload-zone" style="margin-top:8px;">
           <input type="file" id="logoFileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" style="display:none;">
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-            <button type="button" class="btn btn-outline" id="triggerLogoBtn">העלה קובץ לוגו לענן (PNG/SVG/WebP)</button>
+            <button type="button" class="btn btn-outline" id="triggerLogoBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>העלה קובץ לוגו לענן (PNG/SVG/WebP)</span>
+            </button>
             <button type="button" class="btn btn-danger btn-sm" id="clearLogoBtn">הסר לוגו</button>
           </div>
           <div class="form-group" style="margin-bottom:8px;">
@@ -1018,7 +1153,10 @@ th {
           </div>
         </div>
 
-        <button type="button" class="btn btn-gold" id="saveSettingsBtn">שמור הגדרות ומיתוג</button>
+        <button type="button" class="btn btn-gold" id="saveSettingsBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>שמור הגדרות ומיתוג</span>
+        </button>
       </div>
     </div>
 
@@ -1084,7 +1222,7 @@ th {
         <div class="card">
           <h2>הנפקת שם משתמש וסיסמה למקליד חדש</h2>
           <p style="color:var(--muted); font-size:0.9rem; margin-bottom:14px;">
-            מקלידים מקבלים גישה <strong>אך ורק</strong> ללשונית עדכון המתרימים והוספת מתרים חדש, ללא גישה להגדרות, מחיקה, מצגת או איפוס.
+            מקלידים מקבלים גישה <strong>אך ורק</strong> ללשונית עדכון המתרימים, הוספת מתרים חדש ושיגור כרזת אווירה, ללא גישה להגדרות, מחיקה, מצגת או איפוס.
           </p>
           <div class="form-group">
             <label>שם מלא לתצוגה בלוג *</label>
@@ -1132,7 +1270,7 @@ th {
         <div class="card">
           <h2>ייבוא וייצוא רשימת מתרימים (CSV)</h2>
           <p id="csvHelpText" style="color:var(--muted); font-size:0.88rem; margin-bottom:10px;">
-            פורמט CSV: עמודה 1 מספר מתרים, עמודה 2 שם מלא (ועמודות 3–4 סכום והערה אם מסומן למטה).
+            פורמט CSV: עמודה 1 מספר מתרים, עמודה 2 שם מלא (ועמודות 3–4 סכום והערה אם מסומן למטה). תומך במירכאות ופסיקים בתוך שדות.
           </p>
           <label class="checkbox-row">
             <input type="checkbox" id="csvIncludeGoals">
@@ -1140,8 +1278,14 @@ th {
           </label>
           <input type="file" id="csvFileInput" accept=".csv,text/csv" style="display:none;">
           <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-gold" id="triggerCsvBtn">ייבא מקובץ CSV</button>
-            <button type="button" class="btn btn-outline" id="exportCsvBtn">ייצא רשימה לקובץ CSV (אקסל)</button>
+            <button type="button" class="btn btn-gold" id="triggerCsvBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>ייבא מקובץ CSV</span>
+            </button>
+            <button type="button" class="btn btn-outline" id="exportCsvBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>ייצא רשימה לקובץ CSV (אקסל)</span>
+            </button>
           </div>
         </div>
 
@@ -1189,14 +1333,17 @@ th {
         <span>יומן פעולות מלא (Audit Log)</span>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <input type="text" id="logSearchInput" placeholder="חיפוש לפי מקליד או תוכן..." style="width:220px; padding:6px 12px; font-size:0.88rem;">
-          <button type="button" class="btn btn-danger btn-sm" id="clearLogsBtn">נקה יומן</button>
+          <button type="button" class="btn btn-danger btn-sm" id="clearLogsBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            <span>נקה יומן</span>
+          </button>
         </div>
       </h2>
       <div class="log-filter-bar" id="logFilterBar">
         <button type="button" class="sub-tab-btn active" data-log-cat="all">הכל</button>
         <button type="button" class="sub-tab-btn" data-log-cat="pledge">עדכוני יעדים</button>
         <button type="button" class="sub-tab-btn" data-log-cat="fundraiser">ניהול מתרימים</button>
-        <button type="button" class="sub-tab-btn" data-log-cat="popup">פופ-אפים והודעות</button>
+        <button type="button" class="sub-tab-btn" data-log-cat="popup">פופ-אפים וכרזות</button>
         <button type="button" class="sub-tab-btn" data-log-cat="media">מצגת ווידאו</button>
         <button type="button" class="sub-tab-btn" data-log-cat="settings">הגדרות וטיימר</button>
         <button type="button" class="sub-tab-btn" data-log-cat="system">מערכת ומשתמשים</button>
@@ -1297,7 +1444,7 @@ const AdminApp = (() => {
   const LOG_CATEGORY_LABELS = {
     pledge: 'עדכוני יעדים',
     fundraiser: 'ניהול מתרימים',
-    popup: 'פופ-אפים והודעות',
+    popup: 'פופ-אפים וכרזות',
     media: 'מצגת ווידאו',
     settings: 'הגדרות וטיימר',
     system: 'מערכת ומשתמשים'
@@ -1337,6 +1484,33 @@ const AdminApp = (() => {
       a.download = filename;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    parseCsvLine(line) {
+      const cols = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+          if (ch === '"' && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            current += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          cols.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      cols.push(current.trim());
+      return cols;
     },
     async optimizeHighResLogo(file) {
       if (!file || file.type === 'image/svg+xml' || file.size < 800 * 1024) {
@@ -1394,6 +1568,7 @@ const AdminApp = (() => {
     toastTimer: null,
     isPolling: false,
     pollTimer: null,
+    clockTimer: null,
     isSeekingSlider: false,
     mediaPosition: 0,
     mediaDuration: 0,
@@ -1405,13 +1580,18 @@ const AdminApp = (() => {
   function cacheDom() {
     [
       'loginBox', 'loginUser', 'loginPass', 'loginSubmitBtn', 'loginErr', 'adminApp',
-      'connStatusPill', 'connStatusText', 'userRoleBadge', 'logoutBtn',
-      'liveSummaryBadge', 'navTabs', 'settingsSubTabs', 'undoLastBtn',
-      'fastCodeInput', 'fastCodeStatus', 'searchFundraiserInput', 'pledgeSelect',
-      'pledgeMode', 'pledgeAmount', 'pledgeNote', 'pledgeTriggerPopup',
+      'connStatusPill', 'connStatusText', 'topbarTimerPill', 'topbarTimerText',
+      'userRoleBadge', 'logoutBtn', 'liveSummaryBadge', 'navTabs', 'settingsSubTabs',
+      'quickBannerSelect', 'quickTriggerBannerBtn',
+      'undoLastBtn', 'fastCodeInput', 'fastCodeStatus', 'searchFundraiserInput',
+      'pledgeSelect', 'pledgeMode', 'pledgeAmount', 'pledgeNote', 'pledgeTriggerPopup',
       'submitPledgeBtn', 'nextCodeHint', 'quickFrCode', 'quickFrName',
       'quickFrAmount', 'quickFrNote', 'quickFrTriggerPopup', 'quickAddFrBtn',
       'recentEntriesFeed', 'lastSyncTimeLabel', 'tableSearchGoals', 'goalsTableBody',
+      'bannersAutoStatusBadge', 'bannersAutoEnabled', 'bannersIntervalMin',
+      'bannersPlayFullOnPledge', 'saveBannerSettingsBtn', 'newBannerBadge',
+      'newBannerDuration', 'newBannerTitle', 'newBannerSubtitle', 'addBannerBtn',
+      'bannersTableBody',
       'popTitle', 'popAmount', 'popDuration', 'popNote', 'sendPopupBtn',
       'timerStatusBadge', 'timerLabelInput', 'timerMinutesInput', 'startTimerBtn', 'stopTimerBtn',
       'standbyStatusBadge', 'standbyTitleInput', 'standbySubtitleInput', 'enableStandbyBtn', 'disableStandbyBtn',
@@ -1485,7 +1665,7 @@ const AdminApp = (() => {
   };
 
   /* ========================================================================
-     UI Feedback & Modals
+     UI Feedback, Live Timer & Modals
      ======================================================================== */
   function showToast(msg) {
     if (!dom.toast) return;
@@ -1499,6 +1679,27 @@ const AdminApp = (() => {
     if (!dom.connStatusPill) return;
     dom.connStatusPill.classList.toggle('offline', !online);
     dom.connStatusText.textContent = online ? 'מחובר לשרת' : 'אין חיבור לשרת — בדוק אינטרנט';
+  }
+
+  function updateLiveTimerClock() {
+    const timer = state.data?.timer;
+    if (!timer || !timer.active || !timer.endTime) {
+      dom.topbarTimerPill.classList.remove('active');
+      if (dom.timerStatusBadge && state.data) {
+        dom.timerStatusBadge.textContent = 'כבוי';
+        dom.timerStatusBadge.style.color = 'var(--muted)';
+      }
+      return;
+    }
+    const serverNow = Date.now() + state.serverTimeOffsetMs;
+    const remSec = Math.max(0, Math.ceil((Number(timer.endTime) - serverNow) / 1000));
+    const formatted = Utils.formatSeconds(remSec);
+    dom.topbarTimerPill.classList.add('active');
+    dom.topbarTimerText.textContent = `${timer.label || 'טיימר'}: ${formatted}`;
+    if (dom.timerStatusBadge) {
+      dom.timerStatusBadge.textContent = remSec > 0 ? `פעיל (${formatted})` : 'הסתיים';
+      dom.timerStatusBadge.style.color = remSec > 0 ? 'var(--success)' : 'var(--gold-light)';
+    }
   }
 
   function askConfirm(title, desc, onConfirm) {
@@ -1657,6 +1858,52 @@ const AdminApp = (() => {
     if (prevVal && list.some(p => String(p.code) === prevVal)) {
       dom.pledgeSelect.value = prevVal;
     }
+  }
+
+  function renderBannersUi(isSilentPoll = false) {
+    const banners = state.data?.banners || {};
+    const items = Array.isArray(banners.items) ? banners.items : [];
+
+    if (!isSilentPoll) {
+      dom.bannersAutoEnabled.checked = Boolean(banners.autoEnabled);
+      dom.bannersIntervalMin.value = banners.intervalMinutes || 5;
+      dom.bannersPlayFullOnPledge.checked = Boolean(banners.playFullOnPledge);
+    }
+
+    dom.bannersAutoStatusBadge.textContent = banners.autoEnabled
+      ? `הפעלה אוטומטית: פעילה (כל ${banners.intervalMinutes || 5} דקות)`
+      : 'הפעלה אוטומטית: כבויה';
+    dom.bannersAutoStatusBadge.style.color = banners.autoEnabled ? 'var(--success)' : 'var(--muted)';
+
+    const prevQuickVal = dom.quickBannerSelect.value;
+    dom.quickBannerSelect.innerHTML = items.length > 0
+      ? items.map(b => `<option value="${Utils.escapeHtml(b.id)}">${Utils.escapeHtml(b.title)}</option>`).join('')
+      : '<option value="">אין כרזות אווירה מוגדרות</option>';
+    if (prevQuickVal && items.some(b => b.id === prevQuickVal)) {
+      dom.quickBannerSelect.value = prevQuickVal;
+    }
+    dom.quickTriggerBannerBtn.disabled = items.length === 0;
+
+    if (!dom.bannersTableBody) return;
+    if (items.length === 0) {
+      dom.bannersTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--muted);">אין כרזות אווירה במאגר</td></tr>';
+      return;
+    }
+
+    dom.bannersTableBody.innerHTML = items.map(b => `
+      <tr data-banner-id="${Utils.escapeHtml(b.id)}">
+        <td><span class="log-cat-badge">${Utils.escapeHtml(b.badge || 'כרזת אווירה')}</span></td>
+        <td><strong>${Utils.escapeHtml(b.title)}</strong></td>
+        <td style="color:var(--muted);">${Utils.escapeHtml(b.subtitle || '-')}</td>
+        <td>${Number(b.duration || 8)} שנ׳</td>
+        <td>
+          <div class="quick-actions">
+            <button type="button" class="btn btn-gold btn-sm" data-banner-act="trigger">שגר למסך כעת</button>
+            <button type="button" class="btn btn-danger btn-sm" data-banner-act="delete">מחק</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
   }
 
   function renderGoalsTable() {
@@ -1824,9 +2071,8 @@ const AdminApp = (() => {
       dom.timerLabelInput.value = timer.label || 'שעת ההכפלה';
     }
 
-    const timer = data.timer || {};
-    dom.timerStatusBadge.textContent = timer.active ? 'פעיל על המסך' : 'כבוי';
-    dom.timerStatusBadge.style.color = timer.active ? 'var(--success)' : 'var(--muted)';
+    updateLiveTimerClock();
+    renderBannersUi(isSilentPoll);
 
     const standby = data.standby || {};
     dom.standbyStatusBadge.textContent = standby.active ? 'פעיל (מסך פתיחה מוצג)' : 'כבוי';
@@ -1847,7 +2093,7 @@ const AdminApp = (() => {
     }
 
     dom.mediaStateLabel.textContent = media.active
-      ? (media.playing ? 'מצב: מוקרן כעת על המסך הראשי (מתנגן)' : 'מצב: מוקרן על המסך הראשי (מושהה)')
+      ? (media.playing ? 'מצב: מוקרן כעת על המסך הראשי (מתנגן)' : 'מצב: מוקרן כעת על המסך הראשי (מושהה)')
       : 'מצב: מוסתר';
 
     if (Date.now() - state.lastTelemetryAt >= 2500) {
@@ -1914,6 +2160,7 @@ const AdminApp = (() => {
 
   function doLogout() {
     if (state.pollTimer) clearInterval(state.pollTimer);
+    if (state.clockTimer) clearInterval(state.clockTimer);
     sessionStorage.removeItem(CONFIG.STORAGE_KEY);
     state.username = '';
     state.adminPass = '';
@@ -1926,6 +2173,8 @@ const AdminApp = (() => {
 
   function startBackgroundSync() {
     if (state.pollTimer) clearInterval(state.pollTimer);
+    if (state.clockTimer) clearInterval(state.clockTimer);
+    state.clockTimer = setInterval(updateLiveTimerClock, 1000);
     state.pollTimer = setInterval(async () => {
       if (!state.adminPass || document.hidden || state.isPolling) return;
       state.isPolling = true;
@@ -2005,6 +2254,16 @@ const AdminApp = (() => {
     });
   }
 
+  async function triggerBannerById(bannerId) {
+    try {
+      const res = await ApiClient.call({ action: 'trigger_banner', bannerId });
+      applyData(res.data, true);
+      showToast(`כרזת האווירה "${res.bannerTitle || ''}" שוגרה למסך!`);
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
   async function sendMediaCommand(partial) {
     const current = state.data?.media || {};
     const payload = {
@@ -2054,7 +2313,7 @@ const AdminApp = (() => {
       const lines = String(reader.result || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
       const rows = [];
       lines.forEach((line, idx) => {
-        const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim());
+        const cols = Utils.parseCsvLine(line);
         if (idx === 0 && (cols[0].includes('מספר') || cols[0].toLowerCase() === 'code')) return;
         if (cols[0] && cols[1]) {
           rows.push({ code: cols[0], name: cols[1], pledged: cols[2], note: cols[3] });
@@ -2110,6 +2369,12 @@ const AdminApp = (() => {
     dom.settingsSubTabs.addEventListener('click', e => {
       const btn = e.target.closest('.sub-tab-btn');
       if (btn && btn.dataset.subtab) switchSettingsSubTab(btn.dataset.subtab);
+    });
+
+    // Quick Banner Trigger in Tab 1
+    dom.quickTriggerBannerBtn.addEventListener('click', () => {
+      const id = dom.quickBannerSelect.value;
+      if (id) triggerBannerById(id);
     });
 
     // Tab 1: Goals & Quick Add
@@ -2197,6 +2462,63 @@ const AdminApp = (() => {
             showToast(err.message);
           }
         });
+      }
+    });
+
+    // Tab 2: Atmosphere Banners
+    dom.saveBannerSettingsBtn.addEventListener('click', async () => {
+      try {
+        const res = await ApiClient.call({
+          action: 'manage_banners',
+          bannerAction: 'save_settings',
+          autoEnabled: dom.bannersAutoEnabled.checked,
+          intervalMinutes: Number(dom.bannersIntervalMin.value) || 5,
+          playFullOnPledge: dom.bannersPlayFullOnPledge.checked
+        });
+        applyData(res.data);
+        showToast('הגדרות כרזות האווירה נשמרו!');
+      } catch (e) {
+        showToast(e.message);
+      }
+    });
+
+    dom.addBannerBtn.addEventListener('click', async () => {
+      const title = dom.newBannerTitle.value.trim();
+      if (!title) return showToast('חובה להזין כותרת לכרזת האווירה');
+      try {
+        const res = await ApiClient.call({
+          action: 'manage_banners',
+          bannerAction: 'add_item',
+          badge: dom.newBannerBadge.value.trim() || 'כרזת אווירה',
+          title,
+          subtitle: dom.newBannerSubtitle.value.trim(),
+          duration: Number(dom.newBannerDuration.value) || 8
+        });
+        dom.newBannerTitle.value = '';
+        dom.newBannerSubtitle.value = '';
+        applyData(res.data);
+        showToast('כרזת האווירה נוספה למאגר!');
+      } catch (e) {
+        showToast(e.message);
+      }
+    });
+
+    dom.bannersTableBody.addEventListener('click', async e => {
+      const btn = e.target.closest('button[data-banner-act]');
+      const row = e.target.closest('tr[data-banner-id]');
+      if (!btn || !row) return;
+      const bannerId = row.dataset.bannerId;
+      const act = btn.dataset.bannerAct;
+      if (act === 'trigger') {
+        await triggerBannerById(bannerId);
+      } else if (act === 'delete') {
+        try {
+          const res = await ApiClient.call({ action: 'manage_banners', bannerAction: 'delete_item', bannerId });
+          applyData(res.data);
+          showToast('כרזת האווירה נמחקה');
+        } catch (err) {
+          showToast(err.message);
+        }
       }
     });
 

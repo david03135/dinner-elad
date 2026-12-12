@@ -1,7 +1,8 @@
 /**
  * Cloudflare Pages Functions API — Dinner Campaign & Live Display Controller
  * Handles R2 strongly-consistent state storage, KV backup, binary streaming uploads,
- * role-based authentication (Admin & Operators), audit logging, and undo history.
+ * role-based authentication (Admin & Operators), audit logging, undo history,
+ * and Atmosphere Banners (scheduled + manual trigger with pledge preemption).
  */
 
 const CORS_HEADERS = {
@@ -14,7 +15,8 @@ const CORS_HEADERS = {
 const LIMITS = {
   MAX_POPUP_QUEUE: 25,
   MAX_LOGS: 500,
-  MAX_UNDO: 40,
+  MAX_UNDO: 60,
+  MAX_BANNERS: 40,
   MIN_HIGH_THRESHOLD: 1000
 };
 
@@ -23,7 +25,8 @@ const OPERATOR_ALLOWED_ACTIONS = new Set([
   'poll_admin',
   'update_pledge',
   'save_fundraiser',
-  'undo_last_action'
+  'undo_last_action',
+  'trigger_banner'
 ]);
 
 const UPLOAD_PROFILES = {
@@ -64,6 +67,23 @@ const UPLOAD_PROFILES = {
   }
 };
 
+const SETTINGS_SNAPSHOT_KEYS = [
+  'title',
+  'subtitle',
+  'globalGoal',
+  'highAmountThreshold',
+  'logoUrl',
+  'bgUrl',
+  'fontDataUrl',
+  'headingFontFamily',
+  'headingFontUrl',
+  'donorFontFamily',
+  'donorFontUrl',
+  'cardOpacity',
+  'primaryColor',
+  'accentColor'
+];
+
 /* ==========================================================================
    Default Factories & Helpers
    ========================================================================== */
@@ -95,6 +115,24 @@ function createDefaultMedia() {
   };
 }
 
+function createDefaultBanners() {
+  return {
+    autoEnabled: false,
+    intervalMinutes: 5,
+    playFullOnPledge: false,
+    currentIndex: 0,
+    items: [
+      {
+        id: 'bnr_default_1',
+        badge: 'כרזת אווירה',
+        title: 'יחד בונים את בית המדרש!',
+        subtitle: 'כל שותפות מקרבת אותנו אל היעד הגדול',
+        duration: 8
+      }
+    ]
+  };
+}
+
 function createDefaultData() {
   return {
     title: 'קרן הבניין • והראנו בבנינו',
@@ -116,6 +154,7 @@ function createDefaultData() {
     pledgers: [],
     popup: createDefaultPopup(),
     popupQueue: [],
+    banners: createDefaultBanners(),
     operators: [],
     logs: [],
     undoHistory: [],
@@ -160,12 +199,18 @@ function errorResponse(message, status = 400) {
 function mergeWithDefaults(raw) {
   const defaults = createDefaultData();
   const safe = raw && typeof raw === 'object' ? raw : {};
+  const rawBanners = safe.banners && typeof safe.banners === 'object' ? safe.banners : {};
   return {
     ...defaults,
     ...safe,
     timer: { ...defaults.timer, ...(safe.timer || {}) },
     standby: { ...defaults.standby, ...(safe.standby || {}) },
     media: { ...defaults.media, ...(safe.media || {}) },
+    banners: {
+      ...defaults.banners,
+      ...rawBanners,
+      items: Array.isArray(rawBanners.items) ? rawBanners.items : defaults.banners.items
+    },
     pledgers: Array.isArray(safe.pledgers) ? safe.pledgers : [],
     popupQueue: Array.isArray(safe.popupQueue) ? safe.popupQueue : [],
     operators: Array.isArray(safe.operators) ? safe.operators : [],
@@ -241,14 +286,15 @@ async function removeOldLogos(bucket) {
 /* ==========================================================================
    Audit, Popup & Undo Services
    ========================================================================== */
-function buildPopup(type, title, amount, note, duration = 7) {
+function buildPopup(type, title, amount, note, duration = 7, badge = '') {
   return {
     id: Date.now() + Math.floor(Math.random() * 1000),
     type,
+    badge: String(badge || '').trim(),
     title: String(title || '').trim(),
     amount: Math.max(0, Number(amount) || 0),
     note: String(note || '').trim(),
-    duration: clamp(duration, 3, 30, 7),
+    duration: clamp(duration, 3, 45, 7),
     timestamp: Math.floor(Date.now() / 1000)
   };
 }
@@ -337,11 +383,11 @@ function sanitizeForRole(data, authUser) {
     ...data,
     operators: [],
     logs: (data.logs || [])
-      .filter(l => l.category === 'pledge' || l.category === 'fundraiser')
+      .filter(l => l.category === 'pledge' || l.category === 'fundraiser' || l.category === 'popup')
       .slice(0, 20),
     undoHistory: (data.undoHistory || [])
       .filter(u => u.username === authUser.username)
-      .slice(0, 10)
+      .slice(0, 15)
   };
 }
 
@@ -439,22 +485,10 @@ const ACTION_HANDLERS = {
   },
 
   async update_settings({ req, env, data, authUser }) {
-    const prevSnapshot = {
-      title: data.title,
-      subtitle: data.subtitle,
-      globalGoal: data.globalGoal,
-      highAmountThreshold: data.highAmountThreshold,
-      logoUrl: data.logoUrl,
-      bgUrl: data.bgUrl,
-      fontDataUrl: data.fontDataUrl,
-      headingFontFamily: data.headingFontFamily,
-      headingFontUrl: data.headingFontUrl,
-      donorFontFamily: data.donorFontFamily,
-      donorFontUrl: data.donorFontUrl,
-      cardOpacity: data.cardOpacity,
-      primaryColor: data.primaryColor,
-      accentColor: data.accentColor
-    };
+    const prevSnapshot = {};
+    SETTINGS_SNAPSHOT_KEYS.forEach(k => {
+      prevSnapshot[k] = data[k];
+    });
 
     if (req.title !== undefined) data.title = String(req.title).trim();
     if (req.subtitle !== undefined) data.subtitle = String(req.subtitle).trim();
@@ -491,6 +525,102 @@ const ACTION_HANDLERS = {
     );
     await saveData(env, data);
     return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async manage_banners({ req, env, data, authUser }) {
+    const prevBanners = JSON.parse(JSON.stringify(data.banners || createDefaultBanners()));
+    const current = { ...createDefaultBanners(), ...(data.banners || {}) };
+    if (!Array.isArray(current.items)) current.items = [];
+
+    const bannerAction = String(req.bannerAction || 'save_settings');
+
+    if (bannerAction === 'save_settings') {
+      if (req.autoEnabled !== undefined) current.autoEnabled = Boolean(req.autoEnabled);
+      if (req.intervalMinutes !== undefined) current.intervalMinutes = clamp(req.intervalMinutes, 1, 60, 5);
+      if (req.playFullOnPledge !== undefined) current.playFullOnPledge = Boolean(req.playFullOnPledge);
+      addLog(
+        data,
+        authUser,
+        'popup',
+        'update_banner_settings',
+        `עודכנו הגדרות כרזות אווירה (אוטומטי: ${current.autoEnabled ? `כל ${current.intervalMinutes} דק׳` : 'כבוי'}, ${current.playFullOnPledge ? 'הצגה במלואה בזמן תרומה' : 'תרומה מחליפה מיד'})`,
+        { type: 'banners_snapshot', banners: prevBanners }
+      );
+    } else if (bannerAction === 'add_item') {
+      const title = String(req.title || '').trim();
+      const subtitle = String(req.subtitle || '').trim();
+      const badge = String(req.badge || 'כרזת אווירה').trim();
+      const duration = clamp(req.duration, 3, 45, 8);
+      if (!title) return errorResponse('חובה להזין כותרת לכרזת האווירה', 400);
+      if (current.items.length >= LIMITS.MAX_BANNERS) return errorResponse('הגעת למקסימום הכרזות המותר', 400);
+
+      current.items.push({
+        id: `bnr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        badge,
+        title,
+        subtitle,
+        duration
+      });
+      addLog(
+        data,
+        authUser,
+        'popup',
+        'add_banner',
+        `נוספה כרזת אווירה חדשה: "${title}"`,
+        { type: 'banners_snapshot', banners: prevBanners }
+      );
+    } else if (bannerAction === 'delete_item') {
+      const bannerId = String(req.bannerId || '');
+      const removed = current.items.find(b => b.id === bannerId);
+      current.items = current.items.filter(b => b.id !== bannerId);
+      if (removed) {
+        addLog(
+          data,
+          authUser,
+          'popup',
+          'delete_banner',
+          `נמחקה כרזת אווירה: "${removed.title}"`,
+          { type: 'banners_snapshot', banners: prevBanners }
+        );
+      }
+    }
+
+    data.banners = current;
+    await saveData(env, data);
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async trigger_banner({ req, env, data, authUser }) {
+    const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
+    const items = Array.isArray(bannersCfg.items) ? bannersCfg.items : [];
+    const requestedId = String(req.bannerId || '').trim();
+
+    let chosen = null;
+    if (requestedId) {
+      chosen = items.find(b => b.id === requestedId) || null;
+    } else if (items.length > 0) {
+      const idx = Math.abs(Number(bannersCfg.currentIndex) || 0) % items.length;
+      chosen = items[idx];
+      bannersCfg.currentIndex = (idx + 1) % items.length;
+      data.banners = bannersCfg;
+    }
+
+    if (!chosen) {
+      return errorResponse('אין כרזות אווירה מוגדרות במערכת', 400);
+    }
+
+    const pop = buildPopup(
+      'banner',
+      chosen.title,
+      0,
+      chosen.subtitle || '',
+      chosen.duration || 8,
+      chosen.badge || 'כרזת אווירה'
+    );
+    pushPopup(data, pop);
+    addLog(data, authUser, 'popup', 'trigger_banner', `שוגרה כרזת אווירה: "${chosen.title}"`);
+    await saveData(env, data);
+    return jsonResponse({ status: 'ok', user: authUser, bannerTitle: chosen.title, data: sanitizeForRole(data, authUser) });
   },
 
   async manage_operators({ req, env, data, authUser }) {
@@ -899,11 +1029,19 @@ const ACTION_HANDLERS = {
       });
       revertDescription = `בוטלה עריכת מתרים ושוחזר ל-#${rev.prevCode} ${rev.prevName}`;
     } else if (rev.type === 'delete_pledger_snapshot' && rev.pledger) {
-      data.pledgers.push({ ...rev.pledger, updatedAt: nowSec });
+      const exists = data.pledgers.some(p => String(p.code) === String(rev.pledger.code));
+      if (!exists) {
+        data.pledgers.push({ ...rev.pledger, updatedAt: nowSec });
+      }
       revertDescription = `שוחזר מתרים שנמחק: #${rev.pledger.code} ${rev.pledger.name}`;
     } else if (rev.type === 'settings_snapshot' && rev.snapshot) {
-      Object.assign(data, rev.snapshot);
+      SETTINGS_SNAPSHOT_KEYS.forEach(k => {
+        if (rev.snapshot[k] !== undefined) data[k] = rev.snapshot[k];
+      });
       revertDescription = 'בוטל שינוי ההגדרות / מיתוג ושוחזר המצב הקודם';
+    } else if (rev.type === 'banners_snapshot' && rev.banners) {
+      data.banners = JSON.parse(JSON.stringify(rev.banners));
+      revertDescription = 'בוטל שינוי בכרזות האווירה ושוחזר המצב הקודם';
     } else if (rev.type === 'timer_snapshot' && rev.timer) {
       data.timer = { ...rev.timer };
       revertDescription = 'בוטל שינוי טיימר הבונוס ושוחזר המצב הקודם';
@@ -920,7 +1058,10 @@ const ACTION_HANDLERS = {
       data.operators = (data.operators || []).map(o => o.id === rev.opId ? { ...o, active: Boolean(rev.active) } : o);
       revertDescription = `בוטל שינוי סטטוס למקליד ${rev.targetName}`;
     } else if (rev.type === 'restore_operator' && rev.operator) {
-      data.operators = [...(data.operators || []), { ...rev.operator }];
+      const ops = Array.isArray(data.operators) ? data.operators : [];
+      if (!ops.some(o => o.id === rev.operator.id)) {
+        data.operators = [...ops, { ...rev.operator }];
+      }
       revertDescription = `שוחזר חשבון מקליד שנמחק: ${rev.operator.displayName || rev.operator.username}`;
     } else {
       return errorResponse('סוג ביטול לא נתמך עבור פעולה זו', 400);

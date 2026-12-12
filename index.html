@@ -321,7 +321,7 @@ body {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
 }
 
-/* Bonus Countdown Pill (Matching Original Gold/Velvet Theme) */
+/* Bonus Countdown Pill */
 .countdown-bar {
   display: none;
   align-items: center;
@@ -760,7 +760,7 @@ body {
   transform: translateX(-50%) scale(1);
 }
 
-/* Standby Overlay (Matching Original Velvet & Gold Theme) */
+/* Standby Overlay */
 .standby-overlay {
   position: fixed;
   inset: 0;
@@ -818,7 +818,7 @@ body {
   max-width: 900px;
 }
 
-/* Popup Overlay */
+/* Popup & Atmosphere Banner Overlay */
 .popup-overlay {
   position: fixed;
   inset: 0;
@@ -851,6 +851,14 @@ body {
   z-index: 102;
 }
 
+.popup-brick-card.is-atmosphere {
+  max-width: 840px;
+  background:
+    radial-gradient(ellipse at 50% 15%, rgba(255, 240, 184, 0.36) 0%, transparent 72%),
+    linear-gradient(180deg, rgba(28, 52, 118, 0.98) 0%, rgba(7, 14, 36, 0.99) 100%);
+  padding: 40px 50px;
+}
+
 .popup-overlay.is-visible .popup-brick-card {
   opacity: 1;
   transform: scale(1) translate(0, 0);
@@ -872,7 +880,9 @@ body {
 
 .popup-badge {
   font-family: var(--heading-font);
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   background: linear-gradient(180deg, var(--gold-bright), var(--gold-main));
   color: #0b1120;
   font-weight: 900;
@@ -1197,10 +1207,14 @@ const DisplayApp = (() => {
     celebratedGoalValue: 0,
     popupInitialized: false,
     popupActive: false,
+    activePopupType: '',
     seenPopupIds: new Set(),
     popupQueue: [],
     popupTimeout: null,
     dockTimeout: null,
+    autoBannerTimer: null,
+    autoBannerSignature: '',
+    autoBannerIndex: 0,
     lastMediaCommandId: 0,
     lastAppliedMedia: null,
     serverTimeOffsetMs: 0,
@@ -1468,7 +1482,7 @@ const DisplayApp = (() => {
   }
 
   /* ========================================================================
-     Wings Auto-Scroll (Original Smooth Back-and-Forth with Edge Pause)
+     Wings Auto-Scroll
      ======================================================================== */
   function animateWings(now) {
     const dt = Math.min((now - state.lastFrameTime) / 1000, 0.1);
@@ -1706,7 +1720,51 @@ const DisplayApp = (() => {
   }
 
   /* ========================================================================
-     Smart Popup Queue + Docking Animation to Latest Donor Card
+     Scheduled Atmosphere Banners Engine
+     ======================================================================== */
+  function syncAutoBannerSchedule(bannersCfg) {
+    const enabled = Boolean(bannersCfg && bannersCfg.autoEnabled);
+    const intervalMin = Math.max(1, Number(bannersCfg?.intervalMinutes) || 5);
+    const items = Array.isArray(bannersCfg?.items) ? bannersCfg.items : [];
+    const sig = `${enabled}|${intervalMin}|${items.length}`;
+
+    if (sig === state.autoBannerSignature) return;
+    state.autoBannerSignature = sig;
+
+    if (state.autoBannerTimer) {
+      clearInterval(state.autoBannerTimer);
+      state.autoBannerTimer = null;
+    }
+
+    if (!enabled || items.length === 0) return;
+
+    state.autoBannerTimer = setInterval(() => {
+      const currentItems = Array.isArray(state.latestData?.banners?.items) ? state.latestData.banners.items : [];
+      if (currentItems.length === 0) return;
+      if (dom.standbyOverlay.classList.contains('active')) return;
+      if (state.popupActive || state.popupQueue.length > 0) return;
+
+      const idx = state.autoBannerIndex % currentItems.length;
+      state.autoBannerIndex = (idx + 1) % currentItems.length;
+      const item = currentItems[idx];
+      if (!item || !item.title) return;
+
+      state.popupQueue.push({
+        id: Date.now(),
+        type: 'banner',
+        badge: item.badge || 'כרזת אווירה',
+        title: item.title,
+        amount: 0,
+        note: item.subtitle || '',
+        duration: Number(item.duration) || 8,
+        timestamp: Math.floor(Date.now() / 1000)
+      });
+      processPopupQueue();
+    }, intervalMin * 60 * 1000);
+  }
+
+  /* ========================================================================
+     Smart Popup & Banner Queue + Preemption + Docking Animation
      ======================================================================== */
   function renderLatestDock(donor) {
     if (!donor) {
@@ -1766,6 +1824,21 @@ const DisplayApp = (() => {
     }, 730);
   }
 
+  function preemptActiveBannerForPledge() {
+    if (!state.popupActive || state.activePopupType !== 'banner') return;
+    if (state.latestData?.banners?.playFullOnPledge) return;
+
+    if (state.popupTimeout) {
+      clearTimeout(state.popupTimeout);
+      state.popupTimeout = null;
+    }
+    dom.popupOverlay.classList.remove('is-visible', 'is-docking');
+    dom.popupBrickCard.classList.remove('is-atmosphere');
+    state.popupActive = false;
+    state.activePopupType = '';
+    setTimeout(processPopupQueue, 120);
+  }
+
   function ingestPopups(data) {
     const source = Array.isArray(data.popupQueue) && data.popupQueue.length > 0
       ? data.popupQueue
@@ -1778,15 +1851,21 @@ const DisplayApp = (() => {
     }
 
     const serverNowSec = Math.floor((Date.now() + state.serverTimeOffsetMs) / 1000);
+    let hasNewPledge = false;
+
     source.forEach(p => {
       const pid = Number(p && p.id);
       if (!pid || !p.title || state.seenPopupIds.has(pid)) return;
       state.seenPopupIds.add(pid);
-      if (serverNowSec - (Number(p.timestamp) || 0) <= 90) {
+      if (serverNowSec - (Number(p.timestamp) || 0) <= 240) {
         state.popupQueue.push(p);
+        if (p.type === 'pledge') hasNewPledge = true;
       }
     });
 
+    if (hasNewPledge) {
+      preemptActiveBannerForPledge();
+    }
     processPopupQueue();
   }
 
@@ -1798,16 +1877,25 @@ const DisplayApp = (() => {
 
     const popup = state.popupQueue.shift();
     state.popupActive = true;
+    state.activePopupType = popup.type || 'pledge';
 
     const card = dom.popupBrickCard;
     if (state.popupTimeout) clearTimeout(state.popupTimeout);
     if (state.dockTimeout) clearTimeout(state.dockTimeout);
 
     dom.popupOverlay.classList.remove('is-docking');
+    card.classList.toggle('is-atmosphere', popup.type === 'banner');
     card.style.transform = '';
     card.style.opacity = '';
 
-    dom.popupBadge.textContent = popup.type === 'custom' ? 'הודעה מיוחדת' : 'התחייבות חדשה לבניין!';
+    if (popup.type === 'banner') {
+      dom.popupBadge.textContent = popup.badge || 'כרזת אווירה';
+    } else if (popup.type === 'custom') {
+      dom.popupBadge.textContent = 'הודעה מיוחדת';
+    } else {
+      dom.popupBadge.textContent = 'התחייבות חדשה לבניין!';
+    }
+
     dom.popupTitle.textContent = popup.title || '';
 
     if (popup.amount && popup.amount > 0) {
@@ -1821,9 +1909,14 @@ const DisplayApp = (() => {
     dom.popupOverlay.classList.add('is-visible');
 
     const hasBacklog = state.popupQueue.length > 0;
-    const durationMs = hasBacklog ? 4000 : Math.max(3500, (Number(popup.duration) || 7) * 1000);
-    playCelebrationChime();
-    launchConfetti(durationMs, 110);
+    const durationMs = hasBacklog
+      ? 4000
+      : Math.max(3500, (Number(popup.duration) || 7) * 1000);
+
+    if (popup.type !== 'banner') {
+      playCelebrationChime();
+      launchConfetti(durationMs, 110);
+    }
 
     const incomingDonor = popup.type === 'pledge'
       ? { name: popup.title || '', pledged: Number(popup.amount || 0), note: popup.note || '' }
@@ -1833,12 +1926,15 @@ const DisplayApp = (() => {
       if (incomingDonor) {
         dockPopupToLatestCard(incomingDonor, () => {
           state.popupActive = false;
+          state.activePopupType = '';
           setTimeout(processPopupQueue, 250);
         });
       } else {
         dom.popupOverlay.classList.remove('is-visible');
         setTimeout(() => {
+          card.classList.remove('is-atmosphere');
           state.popupActive = false;
+          state.activePopupType = '';
           setTimeout(processPopupQueue, 250);
         }, 420);
       }
@@ -1945,6 +2041,7 @@ const DisplayApp = (() => {
     dom.standbySubtitle.textContent = standby.subtitle || data.subtitle || '';
     dom.standbyOverlay.classList.toggle('active', Boolean(standby.active));
 
+    syncAutoBannerSchedule(data.banners || null);
     updateCountdownDisplay();
     applyMediaState(data.media || null, false);
     ingestPopups(data);
