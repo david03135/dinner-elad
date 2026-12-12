@@ -1266,6 +1266,7 @@ const DisplayApp = (() => {
   const SCROLL_PAUSE_MS = 2600;
   const MAIN_SCREEN_FLAG_KEY = 'dinner_is_main_screen';
   const SOUND_FLAG_KEY = 'dinner_sound_enabled';
+  const STATE_CACHE_KEY = 'dinner_display_cached_state_v1';
   const IDB_NAME = 'DinnerOfflineMediaDB';
   const IDB_STORE = 'mediaFiles';
 
@@ -1298,6 +1299,8 @@ const DisplayApp = (() => {
     appliedLogoUrl: '',
     activeAccentHex: '#d4af37',
     appliedFontHash: '',
+    preloadedBannerUrls: new Set(),
+    wakeLockSentinel: null,
     audioCtx: null,
     confettiRafId: null,
     lastFrameTime: performance.now(),
@@ -1909,6 +1912,44 @@ const DisplayApp = (() => {
     state.autoBannerIndex = (startIdx + 1) % items.length;
   }
 
+  function preloadBannerImages(bannersCfg) {
+    const items = Array.isArray(bannersCfg?.items) ? bannersCfg.items : [];
+    items.forEach(item => {
+      const url = String(item?.imageUrl || '').trim();
+      if (!url || state.preloadedBannerUrls.has(url)) return;
+      state.preloadedBannerUrls.add(url);
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = url;
+    });
+  }
+
+  function saveStateCache(data) {
+    try {
+      const { logs, undoHistory, operators, ...lightState } = data || {};
+      localStorage.setItem(STATE_CACHE_KEY, JSON.stringify(lightState));
+    } catch (e) {}
+  }
+
+  function restoreCachedStateOnBoot() {
+    try {
+      const raw = localStorage.getItem(STATE_CACHE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        renderState(parsed);
+      }
+    } catch (e) {}
+  }
+
+  async function requestScreenWakeLock() {
+    try {
+      if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+        state.wakeLockSentinel = await navigator.wakeLock.request('screen');
+      }
+    } catch (e) {}
+  }
+
   function syncAutoBannerSchedule(bannersCfg) {
     const enabled = Boolean(bannersCfg && bannersCfg.autoEnabled);
     const intervalMin = Math.max(1, Number(bannersCfg?.intervalMinutes) || 5);
@@ -2265,6 +2306,7 @@ const DisplayApp = (() => {
     dom.standbySubtitle.textContent = standby.subtitle || data.subtitle || '';
     dom.standbyOverlay.classList.toggle('active', Boolean(standby.active));
 
+    preloadBannerImages(data.banners || null);
     syncAutoBannerSchedule(data.banners || null);
     const stopCmdId = Number(data.banners?.stopCommandId) || 0;
     if (stopCmdId && stopCmdId !== state.lastBannerStopCommandId) {
@@ -2425,6 +2467,7 @@ const DisplayApp = (() => {
           state.serverTimeOffsetMs = (json.serverTime + rttHalf) - Date.now();
         }
         if (json.status === 'ok' && json.data) {
+          saveStateCache(json.data);
           renderState(json.data);
         }
       }
@@ -2442,13 +2485,17 @@ const DisplayApp = (() => {
     updateMainScreenButtonUi();
     updateSoundButtonUi();
     updateResponsiveLayout();
+    restoreCachedStateOnBoot();
     bindEvents();
+    requestScreenWakeLock();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestScreenWakeLock();
+    });
     requestAnimationFrame(animateWings);
     setInterval(updateCountdownDisplay, 500);
     pollServer();
   }
 
-  
   return { init };
 })();
 

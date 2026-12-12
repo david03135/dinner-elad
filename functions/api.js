@@ -20,13 +20,17 @@ const LIMITS = {
   MIN_HIGH_THRESHOLD: 1000
 };
 
+const MAX_CONCURRENCY_RETRIES = 4;
+
 const OPERATOR_ALLOWED_ACTIONS = new Set([
   'auth',
   'poll_admin',
   'update_pledge',
   'save_fundraiser',
   'undo_last_action',
-  'trigger_banner'
+  'trigger_banner',
+  'stop_banners',
+  'report_banner_state'
 ]);
 
 const UPLOAD_PROFILES = {
@@ -212,7 +216,7 @@ function errorResponse(message, status = 400) {
 }
 
 /* ==========================================================================
-   Storage Service (R2 Primary + KV Backup)
+   Storage Service (R2 Primary with ETag Optimistic Locking + KV Backup)
    ========================================================================== */
 function mergeWithDefaults(raw) {
   const defaults = createDefaultData();
@@ -221,6 +225,7 @@ function mergeWithDefaults(raw) {
   return {
     ...defaults,
     ...safe,
+    revision: Number(safe.revision) || 1,
     timer: { ...defaults.timer, ...(safe.timer || {}) },
     standby: { ...defaults.standby, ...(safe.standby || {}) },
     media: { ...defaults.media, ...(safe.media || {}) },
@@ -237,7 +242,7 @@ function mergeWithDefaults(raw) {
   };
 }
 
-async function loadData(env) {
+async function readStateWithMeta(env) {
   const bucket = env['dinner-assets'];
   const kv = env.DINNER_KV;
 
@@ -247,7 +252,7 @@ async function loadData(env) {
       if (obj) {
         const parsed = await obj.json();
         if (parsed && typeof parsed === 'object') {
-          return mergeWithDefaults(parsed);
+          return { data: mergeWithDefaults(parsed), etag: obj.etag || null };
         }
       }
     } catch (e) {
@@ -259,40 +264,73 @@ async function loadData(env) {
     const raw = await kv.get('campaign_state', { type: 'json' });
     if (raw && typeof raw === 'object') {
       const merged = mergeWithDefaults(raw);
-      if (bucket) {
-        await bucket.put('campaign_state.json', JSON.stringify(merged), {
-          httpMetadata: { contentType: 'application/json; charset=utf-8' }
-        }).catch(() => {});
-      }
-      return merged;
+      return { data: merged, etag: null };
     }
   }
 
   const defaults = createDefaultData();
-  await saveData(env, defaults);
-  return defaults;
+  defaults.revision = 1;
+  await persistState(env, defaults, null);
+  return { data: defaults, etag: null };
 }
 
-async function saveData(env, data) {
+async function loadData(env) {
+  const { data } = await readStateWithMeta(env);
+  return data;
+}
+
+async function persistState(env, data, expectedEtag = null) {
+  data.revision = (Number(data.revision) || 0) + 1;
   const serialized = JSON.stringify(data);
   const bucket = env['dinner-assets'];
   const kv = env.DINNER_KV;
-  const tasks = [];
 
   if (bucket) {
-    tasks.push(
-      bucket.put('campaign_state.json', serialized, {
-        httpMetadata: { contentType: 'application/json; charset=utf-8' }
-      })
-    );
-  }
-  if (kv) {
-    tasks.push(kv.put('campaign_state', serialized));
+    const putOptions = {
+      httpMetadata: { contentType: 'application/json; charset=utf-8' }
+    };
+    if (expectedEtag) {
+      putOptions.onlyIf = { etagMatches: expectedEtag };
+    }
+    const putResult = await bucket.put('campaign_state.json', serialized, putOptions);
+    if (!putResult) {
+      const conflictErr = new Error('CONCURRENT_WRITE_CONFLICT');
+      conflictErr.isConflict = true;
+      throw conflictErr;
+    }
   }
 
-  if (tasks.length > 0) {
-    await Promise.all(tasks);
+  if (kv) {
+    await kv.put('campaign_state', serialized);
   }
+}
+
+async function saveData(env, data) {
+  await persistState(env, data, null);
+}
+
+/**
+ * Atomic read-modify-write helper with optimistic concurrency retry.
+ * Prevents two operators from overwriting each other's simultaneous entries.
+ */
+async function mutateState(env, mutatorFn) {
+  for (let attempt = 0; attempt < MAX_CONCURRENCY_RETRIES; attempt++) {
+    const { data, etag } = await readStateWithMeta(env);
+    const result = await mutatorFn(data);
+    if (result && result.skipSave) {
+      return { data, result };
+    }
+    try {
+      await persistState(env, data, etag);
+      return { data, result };
+    } catch (err) {
+      if (err && err.isConflict && attempt < MAX_CONCURRENCY_RETRIES - 1) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error('השרת עמוס כעת, אנא נסה שוב בעוד רגע');
 }
 
 async function removeOldLogos(bucket) {
@@ -550,7 +588,9 @@ const OPERATOR_ALLOWED_ACTIONS = new Set([
   'stop_banners',
   'report_banner_state'
 ]);
-    }
+
+const MAX_CONCURRENCY_RETRIES = 4;
+
 
     if (req.cardOpacity !== undefined) {
       data.cardOpacity = clamp(req.cardOpacity, 0, 100, 82);
@@ -1255,6 +1295,677 @@ const OPERATOR_ALLOWED_ACTIONS = new Set([
 };
 
 /* ==========================================================================
+   Storage Service (R2 Primary with ETag Optimistic Locking + KV Backup)
+   ========================================================================== */
+function mergeWithDefaults(raw) {
+  const defaults = createDefaultData();
+  const safe = raw && typeof raw === 'object' ? raw : {};
+  const rawBanners = safe.banners && typeof safe.banners === 'object' ? safe.banners : {};
+  return {
+    ...defaults,
+    ...safe,
+    revision: Number(safe.revision) || 1,
+    timer: { ...defaults.timer, ...(safe.timer || {}) },
+    standby: { ...defaults.standby, ...(safe.standby || {}) },
+    media: { ...defaults.media, ...(safe.media || {}) },
+    banners: {
+      ...defaults.banners,
+      ...rawBanners,
+      items: Array.isArray(rawBanners.items) ? rawBanners.items : defaults.banners.items
+    },
+    pledgers: Array.isArray(safe.pledgers) ? safe.pledgers : [],
+    popupQueue: Array.isArray(safe.popupQueue) ? safe.popupQueue : [],
+    operators: Array.isArray(safe.operators) ? safe.operators : [],
+    logs: Array.isArray(safe.logs) ? safe.logs : [],
+    undoHistory: Array.isArray(safe.undoHistory) ? safe.undoHistory : []
+  };
+}
+
+async function readStateWithMeta(env) {
+  const bucket = env['dinner-assets'];
+  const kv = env.DINNER_KV;
+
+  if (bucket) {
+    try {
+      const obj = await bucket.get('campaign_state.json');
+      if (obj) {
+        const parsed = await obj.json();
+        if (parsed && typeof parsed === 'object') {
+          return { data: mergeWithDefaults(parsed), etag: obj.etag || null };
+        }
+      }
+    } catch (e) {
+      // Fallback to KV below
+    }
+  }
+
+  if (kv) {
+    const raw = await kv.get('campaign_state', { type: 'json' });
+    if (raw && typeof raw === 'object') {
+      const merged = mergeWithDefaults(raw);
+      return { data: merged, etag: null };
+    }
+  }
+
+  const defaults = createDefaultData();
+  defaults.revision = 1;
+  await persistState(env, defaults, null);
+  return { data: defaults, etag: null };
+}
+
+async function loadData(env) {
+  const { data } = await readStateWithMeta(env);
+  return data;
+}
+
+async function persistState(env, data, expectedEtag = null) {
+  data.revision = (Number(data.revision) || 0) + 1;
+  const serialized = JSON.stringify(data);
+  const bucket = env['dinner-assets'];
+  const kv = env.DINNER_KV;
+
+  if (bucket) {
+    const putOptions = {
+      httpMetadata: { contentType: 'application/json; charset=utf-8' }
+    };
+    if (expectedEtag) {
+      putOptions.onlyIf = { etagMatches: expectedEtag };
+    }
+    const putResult = await bucket.put('campaign_state.json', serialized, putOptions);
+    if (!putResult) {
+      const conflictErr = new Error('CONCURRENT_WRITE_CONFLICT');
+      conflictErr.isConflict = true;
+      throw conflictErr;
+    }
+  }
+
+  if (kv) {
+    await kv.put('campaign_state', serialized);
+  }
+}
+
+async function saveData(env, data) {
+  await persistState(env, data, null);
+}
+
+/**
+ * Atomic read-modify-write helper with optimistic concurrency retry.
+ * Prevents two operators from overwriting each other's simultaneous entries.
+ */
+async function mutateState(env, mutatorFn) {
+  for (let attempt = 0; attempt < MAX_CONCURRENCY_RETRIES; attempt++) {
+    const { data, etag } = await readStateWithMeta(env);
+    const result = await mutatorFn(data);
+    if (result && result.skipSave) {
+      return { data, result };
+    }
+    try {
+      await persistState(env, data, etag);
+      return { data, result };
+    } catch (err) {
+      if (err && err.isConflict && attempt < MAX_CONCURRENCY_RETRIES - 1) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error('השרת עמוס כעת, אנא נסה שוב בעוד רגע');
+}
+
+/* ==========================================================================
+   JSON Action Handlers Dispatch Table
+   ========================================================================== */
+const ACTION_HANDLERS = {
+  async auth({ env, authUser }) {
+    const data = await loadData(env);
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async poll_admin({ env, authUser }) {
+    const data = await loadData(env);
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async update_settings({ req, env, authUser }) {
+    if (req.logoUrl !== undefined && String(req.logoUrl).trim() === '') {
+      await removeOldLogos(env['dinner-assets']);
+    }
+
+    const { data } = await mutateState(env, data => {
+      const prevSnapshot = {};
+      SETTINGS_SNAPSHOT_KEYS.forEach(k => {
+        prevSnapshot[k] = data[k];
+      });
+
+      if (req.title !== undefined) data.title = String(req.title).trim();
+      if (req.subtitle !== undefined) data.subtitle = String(req.subtitle).trim();
+      if (req.globalGoal !== undefined) data.globalGoal = Math.max(0, Number(req.globalGoal) || 0);
+      if (req.highAmountThreshold !== undefined) {
+        data.highAmountThreshold = Math.max(LIMITS.MIN_HIGH_THRESHOLD, Number(req.highAmountThreshold) || 25000);
+      }
+
+      ['logoUrl', 'bgUrl', 'fontDataUrl', 'headingFontFamily', 'headingFontUrl', 'donorFontFamily', 'donorFontUrl'].forEach(field => {
+        if (req[field] !== undefined) data[field] = String(req[field]).trim();
+      });
+
+      if (req.cardOpacity !== undefined) {
+        data.cardOpacity = clamp(req.cardOpacity, 0, 100, 82);
+      }
+      if (typeof req.primaryColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(req.primaryColor)) {
+        data.primaryColor = req.primaryColor;
+      }
+      if (typeof req.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(req.accentColor)) {
+        data.accentColor = req.accentColor;
+      }
+
+      addLog(
+        data,
+        authUser,
+        'settings',
+        'update_settings',
+        `עודכנו הגדרות קמפיין / מיתוג (יעד: ₪${Number(data.globalGoal).toLocaleString('he-IL')})`,
+        { type: 'settings_snapshot', snapshot: prevSnapshot }
+      );
+    });
+
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async manage_banners({ req, env, authUser }) {
+    const bannerAction = String(req.bannerAction || 'save_settings');
+    const { data } = await mutateState(env, data => {
+      const prevBanners = JSON.parse(JSON.stringify(data.banners || createDefaultBanners()));
+      const current = { ...createDefaultBanners(), ...(data.banners || {}) };
+      if (!Array.isArray(current.items)) current.items = [];
+
+      if (bannerAction === 'save_settings') {
+        if (req.autoEnabled !== undefined) current.autoEnabled = Boolean(req.autoEnabled);
+        if (req.intervalMinutes !== undefined) current.intervalMinutes = clamp(req.intervalMinutes, 1, 60, 5);
+        if (req.playFullOnPledge !== undefined) current.playFullOnPledge = Boolean(req.playFullOnPledge);
+        addLog(
+          data,
+          authUser,
+          'popup',
+          'update_banner_settings',
+          `עודכנו הגדרות כרזות אווירה (אוטומטי: ${current.autoEnabled ? `כל ${current.intervalMinutes} דק׳` : 'כבוי'}, ${current.playFullOnPledge ? 'הצגה במלואה בזמן תרומה' : 'תרומה מחליפה מיד'})`,
+          { type: 'banners_snapshot', banners: prevBanners }
+        );
+      } else if (bannerAction === 'add_item') {
+        const title = String(req.title || '').trim();
+        const subtitle = String(req.subtitle || '').trim();
+        const badge = String(req.badge || 'כרזת אווירה').trim();
+        const imageUrl = String(req.imageUrl || '').trim();
+        const duration = clamp(req.duration, 3, 45, 8);
+        if (!title && !imageUrl) throw new Error('חובה להזין כותרת או קובץ תמונה לכרזת האווירה');
+        if (current.items.length >= LIMITS.MAX_BANNERS) throw new Error('הגעת למקסימום הכרזות המותר');
+
+        current.items.push({
+          id: `bnr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          badge,
+          title: title || 'כרזת אווירה',
+          subtitle,
+          imageUrl,
+          duration
+        });
+        addLog(
+          data,
+          authUser,
+          'popup',
+          'add_banner',
+          `נוספה כרזת אווירה חדשה: "${title || 'כרזת תמונה'}"`,
+          { type: 'banners_snapshot', banners: prevBanners }
+        );
+      } else if (bannerAction === 'delete_item') {
+        const bannerId = String(req.bannerId || '');
+        const removed = current.items.find(b => b.id === bannerId);
+        current.items = current.items.filter(b => b.id !== bannerId);
+        if (removed) {
+          addLog(
+            data,
+            authUser,
+            'popup',
+            'delete_banner',
+            `נמחקה כרזת אווירה: "${removed.title}"`,
+            { type: 'banners_snapshot', banners: prevBanners }
+          );
+        }
+      }
+
+      data.banners = current;
+    });
+
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async trigger_banner({ req, env, authUser }) {
+    const requestedId = String(req.bannerId || '').trim();
+    const triggerAll = Boolean(req.triggerAll) || requestedId === '__ALL__';
+
+    const { data, result } = await mutateState(env, data => {
+      const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
+      const items = Array.isArray(bannersCfg.items) ? bannersCfg.items : [];
+
+      if (items.length === 0) {
+        throw new Error('אין כרזות אווירה מוגדרות במערכת');
+      }
+
+      if (triggerAll) {
+        bannersCfg.isPlayingNow = true;
+        data.banners = bannersCfg;
+        items.forEach((item, idx) => {
+          const pop = buildPopup(
+            'banner',
+            item.title,
+            0,
+            item.subtitle || '',
+            item.duration || 8,
+            item.badge || `כרזת אווירה #${idx + 1}`,
+            item.imageUrl || ''
+          );
+          pushPopup(data, pop);
+        });
+        addLog(data, authUser, 'popup', 'trigger_all_banners', `שוגר רצף של כל ${items.length} כרזות האווירה לפי המספור`);
+        return { bannerTitle: `רצף כל הכרזות (${items.length})` };
+      }
+
+      let chosen = null;
+      if (requestedId) {
+        chosen = items.find(b => b.id === requestedId) || null;
+      } else {
+        const idx = Math.abs(Number(bannersCfg.currentIndex) || 0) % items.length;
+        chosen = items[idx];
+        bannersCfg.currentIndex = (idx + 1) % items.length;
+      }
+
+      if (!chosen) {
+        throw new Error('כרזת האווירה המבוקשת לא נמצאה');
+      }
+
+      bannersCfg.isPlayingNow = true;
+      data.banners = bannersCfg;
+
+      const pop = buildPopup(
+        'banner',
+        chosen.title,
+        0,
+        chosen.subtitle || '',
+        chosen.duration || 8,
+        chosen.badge || 'כרזת אווירה',
+        chosen.imageUrl || ''
+      );
+      pushPopup(data, pop);
+      addLog(data, authUser, 'popup', 'trigger_banner', `שוגרה כרזת אווירה: "${chosen.title}"`);
+      return { bannerTitle: chosen.title };
+    });
+
+    return jsonResponse({ status: 'ok', user: authUser, bannerTitle: result.bannerTitle, data: sanitizeForRole(data, authUser) });
+  },
+
+  async stop_banners({ env, authUser }) {
+    const { data } = await mutateState(env, data => {
+      const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
+      bannersCfg.isPlayingNow = false;
+      bannersCfg.stopCommandId = Date.now();
+      data.banners = bannersCfg;
+
+      if (Array.isArray(data.popupQueue)) {
+        data.popupQueue = data.popupQueue.filter(item => item && item.type !== 'banner');
+      }
+      if (data.popup && data.popup.type === 'banner') {
+        data.popup = createDefaultPopup();
+      }
+
+      addLog(data, authUser, 'popup', 'stop_banners', 'הצגת כרזות האווירה הופסקה מיידית');
+    });
+
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async save_fundraiser({ req, env, authUser }) {
+    const origCode = String(req.origCode || '').trim();
+    const code = String(req.code || '').trim();
+    const name = String(req.name || '').trim();
+    const initialAmount = req.pledged !== undefined ? Math.max(0, Number(req.pledged) || 0) : 0;
+    const initialNote = req.note !== undefined ? String(req.note).trim() : '';
+    const triggerPopup = Boolean(req.triggerPopup);
+
+    if (!code || !name) return errorResponse('חובה להזין מספר מתרים ושם מלא', 400);
+
+    const { data } = await mutateState(env, data => {
+      const duplicate = data.pledgers.some(item => String(item.code) === code && code !== origCode);
+      if (duplicate) throw new Error('מספר מתרים זה כבר קיים במערכת');
+
+      const now = Math.floor(Date.now() / 1000);
+      let found = false;
+
+      if (origCode) {
+        data.pledgers = data.pledgers.map(p => {
+          if (String(p.code) !== origCode) return p;
+          found = true;
+          const prevCode = String(p.code);
+          const prevName = String(p.name);
+          addLog(
+            data,
+            authUser,
+            'fundraiser',
+            'edit_fundraiser',
+            `עודכנו פרטי מתרים #${origCode} -> #${code} (${name})`,
+            { type: 'revert_edit_fundraiser', currentCode: code, prevCode, prevName }
+          );
+          return { ...p, code, name, updatedAt: now };
+        });
+      }
+
+      if (!found) {
+        data.pledgers.push({
+          id: `fr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          code,
+          name,
+          pledged: initialAmount,
+          note: initialNote,
+          updatedAt: now
+        });
+
+        pushUndoEntry(data, {
+          username: authUser.username,
+          actor: authUser.displayName,
+          code,
+          name,
+          prevExists: false,
+          prevPledged: 0,
+          prevNote: ''
+        });
+
+        addLog(
+          data,
+          authUser,
+          initialAmount > 0 ? 'pledge' : 'fundraiser',
+          'add_fundraiser',
+          `נוסף מתרים חדש #${code} ${name}${initialAmount > 0 ? ` עם התחייבות ₪${initialAmount.toLocaleString('he-IL')}` : ''}`,
+          { type: 'remove_added_fundraiser', code, name }
+        );
+
+        if (triggerPopup && initialAmount > 0) {
+          pushPopup(data, buildPopup('pledge', name, initialAmount, initialNote || 'שותף לבניית הבניין!', 7));
+        }
+      }
+    });
+
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async update_pledge({ req, env, authUser }) {
+    const code = String(req.code || '').trim();
+    const mode = String(req.mode || 'set');
+    const amount = Number(req.amount) || 0;
+    const note = String(req.note || '').trim();
+    const triggerPopup = Boolean(req.triggerPopup);
+
+    if (!code) return errorResponse('נא לבחור מתרים', 400);
+    if (authUser.role !== 'admin' && amount === 0 && mode === 'set') {
+      return errorResponse('רק מנהל ראשי יכול לאפס יעד ל-₪0', 403);
+    }
+
+    const { data } = await mutateState(env, data => {
+      let found = false;
+      const now = Math.floor(Date.now() / 1000);
+
+      data.pledgers = data.pledgers.map(p => {
+        if (String(p.code) !== code) return p;
+        found = true;
+
+        const prev = Number(p.pledged) || 0;
+        const prevNote = p.note || '';
+        const newVal = mode === 'add' ? Math.max(0, prev + amount) : Math.max(0, amount);
+        const popupSum = mode === 'add'
+          ? (amount > 0 ? amount : newVal)
+          : (newVal - prev > 0 ? newVal - prev : newVal);
+        const updatedNote = note !== '' ? note : (req.clearNote ? '' : prevNote);
+
+        pushUndoEntry(data, {
+          username: authUser.username,
+          actor: authUser.displayName,
+          code: p.code,
+          name: p.name,
+          prevExists: true,
+          prevPledged: prev,
+          prevNote
+        });
+
+        const modeText = mode === 'add'
+          ? `הוסיף ₪${amount.toLocaleString('he-IL')} (סה״כ ₪${newVal.toLocaleString('he-IL')})`
+          : `עדכן מ-₪${prev.toLocaleString('he-IL')} ל-₪${newVal.toLocaleString('he-IL')}`;
+        addLog(
+          data,
+          authUser,
+          'pledge',
+          'update_pledge',
+          `#${p.code} ${p.name}: ${modeText}${note ? ` • "${note}"` : ''}`,
+          { type: 'pledge_snapshot', code: String(p.code), name: p.name, prevPledged: prev, prevNote }
+        );
+
+        if (triggerPopup && newVal > 0) {
+          const displayNote = note !== ''
+            ? note
+            : (mode === 'add' && amount > 0
+              ? `סה״כ יעד אישי מעודכן: ₪${Math.round(newVal).toLocaleString('he-IL')}`
+              : 'שותף לבניית הבניין!');
+          pushPopup(data, buildPopup('pledge', p.name, popupSum, displayNote, 7));
+        }
+
+        return { ...p, pledged: newVal, note: updatedNote, updatedAt: now };
+      });
+
+      if (!found) {
+        throw new Error('המתרים לא נמצא');
+      }
+    });
+
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async undo_last_action({ env, authUser }) {
+    const { data, result } = await mutateState(env, data => {
+      const list = Array.isArray(data.undoHistory) ? data.undoHistory : [];
+      const idx = authUser.role === 'admin'
+        ? 0
+        : list.findIndex(u => u.username === authUser.username);
+
+      if (idx === -1 || !list[idx]) {
+        throw new Error('אין פעולה אחרונה זמינה לביטול');
+      }
+
+      const target = list.splice(idx, 1)[0];
+      const now = Math.floor(Date.now() / 1000);
+
+      if (!target.prevExists) {
+        data.pledgers = data.pledgers.filter(p => String(p.code) !== String(target.code));
+        addLog(data, authUser, 'pledge', 'undo', `בוטלה הוספת המתרים החדש #${target.code} ${target.name}`);
+      } else {
+        data.pledgers = data.pledgers.map(p => {
+          if (String(p.code) !== String(target.code)) return p;
+          return { ...p, pledged: Number(target.prevPledged) || 0, note: target.prevNote || '', updatedAt: now };
+        });
+        addLog(data, authUser, 'pledge', 'undo', `בוטל עדכון עבור #${target.code} ${target.name} (הוחזר ל-₪${Number(target.prevPledged || 0).toLocaleString('he-IL')})`);
+      }
+
+      data.undoHistory = list;
+      return { undoneSummary: `#${target.code} ${target.name}` };
+    });
+
+    return jsonResponse({
+      status: 'ok',
+      user: authUser,
+      undoneSummary: result.undoneSummary,
+      data: sanitizeForRole(data, authUser)
+    });
+  },
+
+  async revert_log_entry({ req, env, authUser }) {
+    const logId = String(req.logId || '');
+    if (!logId) return errorResponse('מזהה רשומת לוג חסר', 400);
+
+    const { data, result } = await mutateState(env, data => {
+      const logs = Array.isArray(data.logs) ? data.logs : [];
+      const entry = logs.find(l => l.id === logId);
+      if (!entry || !entry.revertData) {
+        throw new Error('פעולה זו אינה ניתנת לביטול ישיר');
+      }
+      if (entry.revertedAt) {
+        throw new Error('פעולה זו כבר בוטלה בעבר');
+      }
+
+      const rev = entry.revertData;
+      const nowSec = Math.floor(Date.now() / 1000);
+      let revertDescription = `בוטלה הפעולה: ${entry.summary}`;
+
+      if (rev.type === 'pledge_snapshot') {
+        data.pledgers = data.pledgers.map(p => {
+          if (String(p.code) !== String(rev.code)) return p;
+          return { ...p, pledged: Number(rev.prevPledged) || 0, note: rev.prevNote || '', updatedAt: nowSec };
+        });
+        revertDescription = `בוטל עדכון עבור #${rev.code} ${rev.name} (שוחזר ל-₪${Number(rev.prevPledged || 0).toLocaleString('he-IL')})`;
+      } else if (rev.type === 'remove_added_fundraiser') {
+        data.pledgers = data.pledgers.filter(p => String(p.code) !== String(rev.code));
+        revertDescription = `בוטלה הוספת המתרים #${rev.code} ${rev.name}`;
+      } else if (rev.type === 'revert_edit_fundraiser') {
+        data.pledgers = data.pledgers.map(p => {
+          if (String(p.code) !== String(rev.currentCode)) return p;
+          return { ...p, code: rev.prevCode, name: rev.prevName, updatedAt: nowSec };
+        });
+        revertDescription = `בוטלה עריכת מתרים ושוחזר ל-#${rev.prevCode} ${rev.prevName}`;
+      } else if (rev.type === 'delete_pledger_snapshot' && rev.pledger) {
+        const exists = data.pledgers.some(p => String(p.code) === String(rev.pledger.code));
+        if (!exists) {
+          data.pledgers.push({ ...rev.pledger, updatedAt: nowSec });
+        }
+        revertDescription = `שוחזר מתרים שנמחק: #${rev.pledger.code} ${rev.pledger.name}`;
+      } else if (rev.type === 'settings_snapshot' && rev.snapshot) {
+        SETTINGS_SNAPSHOT_KEYS.forEach(k => {
+          if (rev.snapshot[k] !== undefined) data[k] = rev.snapshot[k];
+        });
+        revertDescription = 'בוטל שינוי ההגדרות / מיתוג ושוחזר המצב הקודם';
+      } else if (rev.type === 'banners_snapshot' && rev.banners) {
+        data.banners = JSON.parse(JSON.stringify(rev.banners));
+        revertDescription = 'בוטל שינוי בכרזות האווירה ושוחזר המצב הקודם';
+      } else if (rev.type === 'timer_snapshot' && rev.timer) {
+        data.timer = { ...rev.timer };
+        revertDescription = 'בוטל שינוי טיימר הבונוס ושוחזר המצב הקודם';
+      } else if (rev.type === 'standby_snapshot' && rev.standby) {
+        data.standby = { ...rev.standby };
+        revertDescription = 'בוטל שינוי מצב ההמתנה ושוחזר המצב הקודם';
+      } else if (rev.type === 'media_snapshot' && rev.media) {
+        data.media = { ...rev.media, updatedAt: Date.now(), commandId: Date.now() };
+        revertDescription = 'בוטל שינוי המצגת/וידאו ושוחזר המצב הקודם';
+      } else if (rev.type === 'delete_operator') {
+        data.operators = (data.operators || []).filter(o => o.id !== rev.opId);
+        revertDescription = `בוטלה הנפקת מקליד: ${rev.displayName} (${rev.username})`;
+      } else if (rev.type === 'set_operator_active') {
+        data.operators = (data.operators || []).map(o => o.id === rev.opId ? { ...o, active: Boolean(rev.active) } : o);
+        revertDescription = `בוטל שינוי סטטוס למקליד ${rev.targetName}`;
+      } else if (rev.type === 'restore_operator' && rev.operator) {
+        const ops = Array.isArray(data.operators) ? data.operators : [];
+        if (!ops.some(o => o.id === rev.operator.id)) {
+          data.operators = [...ops, { ...rev.operator }];
+        }
+        revertDescription = `שוחזר חשבון מקליד שנמחק: ${rev.operator.displayName || rev.operator.username}`;
+      } else {
+        throw new Error('סוג ביטול לא נתמך עבור פעולה זו');
+      }
+
+      entry.revertedAt = Date.now();
+      addLog(data, authUser, entry.category || 'system', 'revert_log', revertDescription);
+      return { revertDescription };
+    });
+
+    return jsonResponse({ status: 'ok', user: authUser, revertDescription: result.revertDescription, data: sanitizeForRole(data, authUser) });
+  },
+
+  async delete_pledger({ req, env, authUser }) {
+    const code = String(req.code || '').trim();
+    const { data } = await mutateState(env, data => {
+      const found = data.pledgers.find(item => String(item.code) === code);
+      data.pledgers = data.pledgers.filter(item => String(item.code) !== code);
+      if (found) {
+        addLog(
+          data,
+          authUser,
+          'fundraiser',
+          'delete_pledger',
+          `נמחק מתרים #${found.code} ${found.name}`,
+          { type: 'delete_pledger_snapshot', pledger: { ...found } }
+        );
+      }
+    });
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async trigger_popup({ req, env, authUser }) {
+    const { data } = await mutateState(env, data => {
+      const pop = buildPopup('custom', req.title || 'הודעה מיוחדת', req.amount, req.note, req.duration || 8);
+      pushPopup(data, pop);
+      addLog(data, authUser, 'popup', 'trigger_popup', `שוגרה הודעה כללית: "${pop.title}"${pop.amount > 0 ? ` (₪${pop.amount.toLocaleString('he-IL')})` : ''}`);
+    });
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  },
+
+  async control_media({ req, env, authUser }) {
+    const { data } = await mutateState(env, data => {
+      const nowMs = Date.now();
+      const currentMedia = { ...createDefaultMedia(), ...(data.media || {}) };
+      const incoming = req.media || {};
+
+      let resolvedPos = Number(currentMedia.position) || 0;
+      if (currentMedia.playing && currentMedia.updatedAt) {
+        resolvedPos += Math.max(0, (nowMs - Number(currentMedia.updatedAt)) / 1000);
+      }
+      if (typeof incoming.position === 'number' && Number.isFinite(incoming.position)) {
+        resolvedPos = Math.max(0, incoming.position);
+      }
+
+      const nextMedia = {
+        active: incoming.active !== undefined ? Boolean(incoming.active) : Boolean(currentMedia.active),
+        sourceType: incoming.sourceType || currentMedia.sourceType || 'local',
+        targetMode: incoming.targetMode || currentMedia.targetMode || 'main_only',
+        url: incoming.url !== undefined ? String(incoming.url).trim() : (currentMedia.url || ''),
+        playing: incoming.playing !== undefined ? Boolean(incoming.playing) : Boolean(currentMedia.playing),
+        position: Math.round(resolvedPos * 100) / 100,
+        updatedAt: nowMs,
+        volume: incoming.volume !== undefined ? clamp(incoming.volume, 0, 1, 1) : clamp(currentMedia.volume, 0, 1, 1),
+        muted: incoming.muted !== undefined ? Boolean(incoming.muted) : Boolean(currentMedia.muted),
+        allowPopupsOverVideo: incoming.allowPopupsOverVideo !== undefined
+          ? Boolean(incoming.allowPopupsOverVideo)
+          : (currentMedia.allowPopupsOverVideo !== false),
+        commandId: nowMs
+      };
+
+      if (nextMedia.active !== currentMedia.active) {
+        addLog(
+          data,
+          authUser,
+          'media',
+          'media_visibility',
+          nextMedia.active ? 'מצגת/וידאו הועלתה לשידור' : 'מצגת/וידאו נסגרה',
+          { type: 'media_snapshot', media: { ...currentMedia } }
+        );
+      } else if (nextMedia.playing !== currentMedia.playing) {
+        addLog(
+          data,
+          authUser,
+          'media',
+          'media_playback',
+          nextMedia.playing ? 'ניגון המצגת חודש' : 'ניגון המצגת הושהה',
+          { type: 'media_snapshot', media: { ...currentMedia } }
+        );
+      }
+
+      data.media = nextMedia;
+    });
+    return jsonResponse({ status: 'ok', user: authUser, data: sanitizeForRole(data, authUser) });
+  }
+};
+
+/* ==========================================================================
    Cloudflare Pages HTTP Entry Points
    ========================================================================== */
 export async function onRequestOptions() {
@@ -1276,14 +1987,15 @@ export async function onRequestPost({ request, env }) {
     if (headerAction === 'report_banner_state') {
       let req = {};
       try { req = await request.json(); } catch (e) {}
-      const data = await loadData(env);
-      const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
       const nextPlaying = Boolean(req.isPlayingNow);
-      if (bannersCfg.isPlayingNow !== nextPlaying) {
+      await mutateState(env, data => {
+        const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
+        if (bannersCfg.isPlayingNow === nextPlaying) {
+          return { skipSave: true };
+        }
         bannersCfg.isPlayingNow = nextPlaying;
         data.banners = bannersCfg;
-        await saveData(env, data);
-      }
+      });
       return jsonResponse({ status: 'ok' });
     }
 
@@ -1292,7 +2004,6 @@ export async function onRequestPost({ request, env }) {
       return errorResponse('משתנה סביבה ADMIN_PASSWORD לא הוגדר בשרת', 500);
     }
 
-    const headerAction = request.headers.get('x-action') || '';
     if (UPLOAD_PROFILES[headerAction]) {
       return await handleBinaryUpload(headerAction, request, env, adminPass);
     }
@@ -1312,8 +2023,8 @@ export async function onRequestPost({ request, env }) {
       return errorResponse('חיבור מסד נתונים DINNER_KV או R2 חסר בהגדרות הפרויקט', 500);
     }
 
-    const data = await loadData(env);
-    const authUser = authenticateUser(env, data, req.username, req.password);
+    const initialData = await loadData(env);
+    const authUser = authenticateUser(env, initialData, req.username, req.password);
     if (!authUser) {
       return errorResponse('שם משתמש או סיסמה שגויים', 401);
     }
@@ -1323,14 +2034,13 @@ export async function onRequestPost({ request, env }) {
       return errorResponse('אין לך הרשאה לביצוע פעולה זו (מיועד למנהל ראשי בלבד)', 403);
     }
 
-    
     const handler = ACTION_HANDLERS[action];
     if (!handler) {
       return errorResponse('פעולה לא מוכרת', 400);
     }
 
-    return await handler({ req, env, data, authUser, adminPass });
+    return await handler({ req, env, data: initialData, authUser, adminPass });
   } catch (err) {
-    return errorResponse('שגיאת שרת פנימית: ' + err.message, 500);
+    return errorResponse(err.message || 'שגיאת שרת פנימית', 400);
   }
 }

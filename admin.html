@@ -1464,12 +1464,15 @@ const AdminApp = (() => {
   const CONFIG = {
     API_URL: '/api',
     STORAGE_KEY: 'dinner_admin_auth_v2',
+    OFFLINE_QUEUE_KEY: 'dinner_admin_offline_queue_v1',
     IDB_NAME: 'DinnerOfflineMediaDB',
     IDB_STORE: 'mediaFiles',
     CHANNEL_NAME: 'dinner_media_channel',
     POLL_MS: 4000,
     FETCH_TIMEOUT_MS: 12000
   };
+
+  const QUEUEABLE_ACTIONS = new Set(['update_pledge', 'save_fundraiser', 'trigger_banner']);
 
   const LOG_CATEGORY_LABELS = {
     pledge: 'עדכוני יעדים',
@@ -1591,6 +1594,8 @@ const AdminApp = (() => {
     adminPass: savedAuth.password || '',
     user: null,
     data: null,
+    offlineQueue: [],
+    isFlushingQueue: false,
     pendingResetMode: 'zero_goals',
     pendingHighAmountCallback: null,
     pendingConfirmCallback: null,
@@ -1707,28 +1712,69 @@ const AdminApp = (() => {
 
   function setConnectionStatus(online) {
     if (!dom.connStatusPill) return;
+    const queuedCount = state.offlineQueue.length;
     dom.connStatusPill.classList.toggle('offline', !online);
-    dom.connStatusText.textContent = online ? 'מחובר לשרת' : 'אין חיבור לשרת — בדוק אינטרנט';
+    if (online) {
+      dom.connStatusText.textContent = queuedCount > 0
+        ? `מחובר • מסנכרן ${queuedCount} פעולות ממתינות...`
+        : 'מחובר לשרת';
+    } else {
+      dom.connStatusText.textContent = queuedCount > 0
+        ? `אין חיבור (${queuedCount} פעולות שמורות בתור)`
+        : 'אין חיבור לשרת — בדוק אינטרנט';
+    }
   }
 
-  function updateLiveTimerClock() {
-    const timer = state.data?.timer;
-    if (!timer || !timer.active || !timer.endTime) {
-      dom.topbarTimerPill.classList.remove('active');
-      if (dom.timerStatusBadge && state.data) {
-        dom.timerStatusBadge.textContent = 'כבוי';
-        dom.timerStatusBadge.style.color = 'var(--muted)';
-      }
-      return;
+  function loadOfflineQueue() {
+    try {
+      const raw = localStorage.getItem(CONFIG.OFFLINE_QUEUE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      state.offlineQueue = Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      state.offlineQueue = [];
     }
-    const serverNow = Date.now() + state.serverTimeOffsetMs;
-    const remSec = Math.max(0, Math.ceil((Number(timer.endTime) - serverNow) / 1000));
-    const formatted = Utils.formatSeconds(remSec);
-    dom.topbarTimerPill.classList.add('active');
-    dom.topbarTimerText.textContent = `${timer.label || 'טיימר'}: ${formatted}`;
-    if (dom.timerStatusBadge) {
-      dom.timerStatusBadge.textContent = remSec > 0 ? `פעיל (${formatted})` : 'הסתיים';
-      dom.timerStatusBadge.style.color = remSec > 0 ? 'var(--success)' : 'var(--gold-light)';
+  }
+
+  function saveOfflineQueue() {
+    try {
+      localStorage.setItem(CONFIG.OFFLINE_QUEUE_KEY, JSON.stringify(state.offlineQueue));
+    } catch (e) {}
+    setConnectionStatus(navigator.onLine !== false);
+  }
+
+  function enqueueOfflinePayload(payload) {
+    state.offlineQueue.push({
+      id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      queuedAt: Date.now(),
+      payload
+    });
+    saveOfflineQueue();
+  }
+
+  async function flushOfflineQueue() {
+    if (state.isFlushingQueue || state.offlineQueue.length === 0 || !state.adminPass) return;
+    state.isFlushingQueue = true;
+    let sentCount = 0;
+    let latestData = null;
+
+    try {
+      while (state.offlineQueue.length > 0) {
+        const nextItem = state.offlineQueue[0];
+        const res = await ApiClient.sendRaw(nextItem.payload);
+        state.offlineQueue.shift();
+        saveOfflineQueue();
+        sentCount++;
+        if (res.data) latestData = res.data;
+      }
+      if (latestData) applyData(latestData, true);
+      if (sentCount > 0) {
+        showToast(`${sentCount} פעולות שנשמרו בזמן ניתוק שוגרו לשרת בהצלחה!`);
+      }
+    } catch (e) {
+      // Stop flushing until connection recovers
+    } finally {
+      state.isFlushingQueue = false;
+      setConnectionStatus(navigator.onLine !== false);
     }
   }
 
@@ -1751,10 +1797,10 @@ const AdminApp = (() => {
   }
 
   /* ========================================================================
-     API Client (Timeout-Protected JSON & Binary Uploads)
+     API Client (Timeout-Protected JSON, Offline Queue & Binary Uploads)
      ======================================================================== */
   const ApiClient = {
-    async call(payload) {
+    async sendRaw(payload) {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timeoutId = controller ? setTimeout(() => controller.abort(), CONFIG.FETCH_TIMEOUT_MS) : null;
 
@@ -1768,7 +1814,9 @@ const AdminApp = (() => {
         });
       } catch (netErr) {
         setConnectionStatus(false);
-        throw new Error('אין תקשורת עם השרת — בדוק את חיבור האינטרנט');
+        const err = new Error('אין תקשורת עם השרת — בדוק את חיבור האינטרנט');
+        err.isNetworkError = true;
+        throw err;
       } finally {
         if (timeoutId) clearTimeout(timeoutId);
       }
@@ -1779,7 +1827,9 @@ const AdminApp = (() => {
         json = JSON.parse(text);
       } catch (e) {
         setConnectionStatus(false);
-        throw new Error(`שגיאת שרת (${res.status}): ודא שהכתובת ${CONFIG.API_URL} פעילה`);
+        const err = new Error(`שגיאת שרת (${res.status}): ודא שהכתובת ${CONFIG.API_URL} פעילה`);
+        err.isNetworkError = true;
+        throw err;
       }
 
       if (!res.ok || json.status !== 'ok') {
@@ -1790,6 +1840,22 @@ const AdminApp = (() => {
       if (json.serverTime) state.serverTimeOffsetMs = json.serverTime - Date.now();
       if (json.user) state.user = json.user;
       return json;
+    },
+
+    async call(payload) {
+      try {
+        const res = await this.sendRaw(payload);
+        if (state.offlineQueue.length > 0 && payload.action !== 'poll_admin') {
+          flushOfflineQueue();
+        }
+        return res;
+      } catch (err) {
+        if (err && err.isNetworkError && QUEUEABLE_ACTIONS.has(payload.action)) {
+          enqueueOfflinePayload(payload);
+          return { status: 'queued', queued: true, data: state.data };
+        }
+        throw err;
+      }
     },
 
     async uploadBinary(action, blob, fileName, contentType, extraHeaders = {}) {
@@ -2284,6 +2350,13 @@ const AdminApp = (() => {
           note: dom.pledgeNote.value.trim(),
           triggerPopup: dom.pledgeTriggerPopup.checked
         });
+        if (res.queued) {
+          dom.pledgeAmount.value = '';
+          dom.fastCodeInput.value = '';
+          previewFastCode();
+          showToast('אין קליטה כרגע — ההתחייבות נשמרה בתור ותשוגר מיד כשהאינטרנט יחזור!');
+          return;
+        }
         applyData(res.data);
         dom.pledgeAmount.value = '';
         dom.fastCodeInput.value = '';
@@ -2316,6 +2389,13 @@ const AdminApp = (() => {
           note,
           triggerPopup: dom.quickFrTriggerPopup.checked
         });
+        if (res.queued) {
+          dom.quickFrName.value = '';
+          dom.quickFrAmount.value = '';
+          dom.quickFrNote.value = '';
+          showToast('אין קליטה כרגע — המתרים נשמר בתור ויישלח אוטומטית כשהחיבור יחזור!');
+          return;
+        }
         dom.quickFrName.value = '';
         dom.quickFrAmount.value = '';
         dom.quickFrNote.value = '';
@@ -3104,6 +3184,11 @@ const AdminApp = (() => {
 
   function init() {
     cacheDom();
+    loadOfflineQueue();
+    window.addEventListener('online', () => {
+      setConnectionStatus(true);
+      flushOfflineQueue();
+    });
     bindEvents();
     if (state.adminPass) {
       dom.loginUser.value = state.username;
@@ -3114,7 +3199,6 @@ const AdminApp = (() => {
     }
   }
 
-  
   return { init };
 })();
 
