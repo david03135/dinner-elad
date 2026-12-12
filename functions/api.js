@@ -640,11 +640,39 @@ const ACTION_HANDLERS = {
     const bannersCfg = { ...createDefaultBanners(), ...(data.banners || {}) };
     const items = Array.isArray(bannersCfg.items) ? bannersCfg.items : [];
     const requestedId = String(req.bannerId || '').trim();
+    const triggerAll = Boolean(req.triggerAll) || requestedId === '__ALL__';
+
+    if (items.length === 0) {
+      return errorResponse('אין כרזות אווירה מוגדרות במערכת', 400);
+    }
+
+    if (triggerAll) {
+      items.forEach((item, idx) => {
+        const pop = buildPopup(
+          'banner',
+          item.title,
+          0,
+          item.subtitle || '',
+          item.duration || 8,
+          item.badge || `כרזת אווירה #${idx + 1}`,
+          item.imageUrl || ''
+        );
+        pushPopup(data, pop);
+      });
+      addLog(data, authUser, 'popup', 'trigger_all_banners', `שוגר רצף של כל ${items.length} כרזות האווירה לפי המספור`);
+      await saveData(env, data);
+      return jsonResponse({
+        status: 'ok',
+        user: authUser,
+        bannerTitle: `רצף כל הכרזות (${items.length})`,
+        data: sanitizeForRole(data, authUser)
+      });
+    }
 
     let chosen = null;
     if (requestedId) {
       chosen = items.find(b => b.id === requestedId) || null;
-    } else if (items.length > 0) {
+    } else {
       const idx = Math.abs(Number(bannersCfg.currentIndex) || 0) % items.length;
       chosen = items[idx];
       bannersCfg.currentIndex = (idx + 1) % items.length;
@@ -652,7 +680,7 @@ const ACTION_HANDLERS = {
     }
 
     if (!chosen) {
-      return errorResponse('אין כרזות אווירה מוגדרות במערכת', 400);
+      return errorResponse('כרזת האווירה המבוקשת לא נמצאה', 404);
     }
 
     const pop = buildPopup(

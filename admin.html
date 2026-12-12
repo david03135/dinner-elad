@@ -668,6 +668,10 @@ th {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
           <span>הקפץ כרזה כעת</span>
         </button>
+        <button type="button" class="btn btn-gold btn-sm" id="quickTriggerAllBannersBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+          <span>דחוף את כל הכרזות לפי הסדר</span>
+        </button>
       </div>
     </div>
 
@@ -861,10 +865,14 @@ th {
               <input type="checkbox" id="bannersPlayFullOnPledge">
               <span>הצג כרזות אווירה במלואן (אם לא מסומן — תרומה חדשה מחליפה מיד את הכרזה)</span>
             </label>
-            <div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn btn-gold btn-sm" id="saveBannerSettingsBtn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                 <span>שמור הגדרות כרזות</span>
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="settingsTriggerAllBannersBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                <span>דחוף את כל הכרזות למסך לפי הסדר</span>
               </button>
             </div>
           </div>
@@ -907,6 +915,7 @@ th {
           <table>
             <thead>
               <tr>
+                <th>מס׳</th>
                 <th>תצוגה / תגית</th>
                 <th>כותרת הכרזה</th>
                 <th>תת-כותרת</th>
@@ -1603,14 +1612,14 @@ const AdminApp = (() => {
       'loginBox', 'loginUser', 'loginPass', 'loginSubmitBtn', 'loginErr', 'adminApp',
       'connStatusPill', 'connStatusText', 'topbarTimerPill', 'topbarTimerText',
       'userRoleBadge', 'logoutBtn', 'liveSummaryBadge', 'navTabs', 'popupSubTabs', 'settingsSubTabs',
-      'quickBannerSelect', 'quickTriggerBannerBtn',
+      'quickBannerSelect', 'quickTriggerBannerBtn', 'quickTriggerAllBannersBtn',
       'undoLastBtn', 'fastCodeInput', 'fastCodeStatus', 'searchFundraiserInput',
       'pledgeSelect', 'pledgeMode', 'pledgeAmount', 'pledgeNote', 'pledgeTriggerPopup',
       'submitPledgeBtn', 'nextCodeHint', 'quickFrCode', 'quickFrName',
       'quickFrAmount', 'quickFrNote', 'quickFrTriggerPopup', 'quickAddFrBtn',
       'recentEntriesFeed', 'lastSyncTimeLabel', 'tableSearchGoals', 'goalsTableBody',
       'bannersAutoStatusBadge', 'bannersAutoEnabled', 'bannersIntervalMin',
-      'bannersPlayFullOnPledge', 'saveBannerSettingsBtn', 'newBannerBadge',
+      'bannersPlayFullOnPledge', 'saveBannerSettingsBtn', 'settingsTriggerAllBannersBtn', 'newBannerBadge',
       'newBannerDuration', 'newBannerTitle', 'newBannerSubtitle', 'addBannerBtn',
       'bannerFileInput', 'triggerBannerFileBtn', 'bannersTableBody',
       'popTitle', 'popAmount', 'popDuration', 'popNote', 'sendPopupBtn',
@@ -1907,20 +1916,22 @@ const AdminApp = (() => {
 
     const prevQuickVal = dom.quickBannerSelect.value;
     dom.quickBannerSelect.innerHTML = items.length > 0
-      ? items.map(b => `<option value="${Utils.escapeHtml(b.id)}">${Utils.escapeHtml(b.title)}</option>`).join('')
+      ? items.map((b, idx) => `<option value="${Utils.escapeHtml(b.id)}">#${idx + 1} • ${Utils.escapeHtml(b.title)}</option>`).join('')
       : '<option value="">אין כרזות אווירה מוגדרות</option>';
     if (prevQuickVal && items.some(b => b.id === prevQuickVal)) {
       dom.quickBannerSelect.value = prevQuickVal;
     }
     dom.quickTriggerBannerBtn.disabled = items.length === 0;
+    if (dom.quickTriggerAllBannersBtn) dom.quickTriggerAllBannersBtn.disabled = items.length === 0;
+    if (dom.settingsTriggerAllBannersBtn) dom.settingsTriggerAllBannersBtn.disabled = items.length === 0;
 
     if (!dom.bannersTableBody) return;
     if (items.length === 0) {
-      dom.bannersTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--muted);">אין כרזות אווירה במאגר</td></tr>';
+      dom.bannersTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted);">אין כרזות אווירה במאגר</td></tr>';
       return;
     }
 
-    dom.bannersTableBody.innerHTML = items.map(b => {
+    dom.bannersTableBody.innerHTML = items.map((b, idx) => {
       const previewCell = b.imageUrl
         ? `<div style="display:flex; align-items:center; gap:8px;">
              <img src="${Utils.escapeHtml(b.imageUrl)}" alt="כרזה" style="width:54px; height:36px; object-fit:cover; border-radius:6px; border:1px solid var(--border);">
@@ -1930,6 +1941,7 @@ const AdminApp = (() => {
 
       return `
         <tr data-banner-id="${Utils.escapeHtml(b.id)}">
+          <td><span class="code-pill">#${idx + 1}</span></td>
           <td>${previewCell}</td>
           <td><strong>${Utils.escapeHtml(b.title)}</strong></td>
           <td style="color:var(--muted);">${Utils.escapeHtml(b.subtitle || '-')}</td>
@@ -2303,6 +2315,16 @@ const AdminApp = (() => {
     }
   }
 
+  async function triggerAllBannersInOrder() {
+    try {
+      const res = await ApiClient.call({ action: 'trigger_banner', triggerAll: true });
+      applyData(res.data, true);
+      showToast(`${res.bannerTitle || 'כל הכרזות'} שוגרו למסך לפי הסדר!`);
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
   async function sendMediaCommand(partial) {
     const current = state.data?.media || {};
     const payload = {
@@ -2419,6 +2441,12 @@ const AdminApp = (() => {
       const id = dom.quickBannerSelect.value;
       if (id) triggerBannerById(id);
     });
+    if (dom.quickTriggerAllBannersBtn) {
+      dom.quickTriggerAllBannersBtn.addEventListener('click', triggerAllBannersInOrder);
+    }
+    if (dom.settingsTriggerAllBannersBtn) {
+      dom.settingsTriggerAllBannersBtn.addEventListener('click', triggerAllBannersInOrder);
+    }
 
     // Tab 1: Goals & Quick Add
     dom.undoLastBtn.addEventListener('click', async () => {
