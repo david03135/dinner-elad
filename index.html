@@ -413,6 +413,52 @@ body {
   transition: min-height 0.45s ease, padding 0.45s ease;
 }
 
+.donor-brick.tier-xl {
+  grid-column: 1 / -1;
+  min-height: clamp(148px, 24vh, 245px);
+  padding: 2vh 1.6vw;
+  border-width: 2px;
+  border-color: var(--gold-main);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(212, 175, 55, 0.18) 0%, transparent 72%),
+    var(--card-bg-rgba);
+  box-shadow:
+    inset 0 0 0 4px rgba(212, 175, 55, 0.14),
+    0 12px 28px rgba(0, 0, 0, 0.65),
+    0 0 22px var(--glow-accent);
+}
+
+.donor-brick.tier-xl .brick-name {
+  font-size: clamp(1.6rem, 3.6vh, 2.75rem);
+}
+
+.donor-brick.tier-xl .brick-amount {
+  font-size: clamp(1.55rem, 3.4vh, 2.6rem);
+}
+
+.donor-brick.tier-xl .brick-note {
+  font-size: clamp(1rem, 1.95vh, 1.4rem);
+}
+
+.donor-brick.tier-lg {
+  grid-column: 1 / -1;
+  min-height: clamp(112px, 17.5vh, 180px);
+  padding: 1.4vh 1.2vw;
+  border-color: rgba(212, 175, 55, 0.72);
+}
+
+.donor-brick.tier-lg .brick-name {
+  font-size: clamp(1.32rem, 2.85vh, 2.15rem);
+}
+
+.donor-brick.tier-lg .brick-amount {
+  font-size: clamp(1.28rem, 2.7vh, 2.05rem);
+}
+
+.donor-brick.tier-lg .brick-note {
+  font-size: clamp(0.88rem, 1.65vh, 1.2rem);
+}
+
 .donor-brick::before,
 .donor-brick::after,
 .brick-corners::before,
@@ -1641,7 +1687,7 @@ const DisplayApp = (() => {
     const activeCount = allPledgers.filter(p => Number(p.pledged || 0) > 0).length;
     const wingCount = Math.max(0, activeCount - 1);
 
-    let cols = baseCols;
+    const cols = baseCols;
     let minH = 'clamp(72px, 10.4vh, 114px)';
     let padY = '0.85vh';
     let padX = '0.65vw';
@@ -1651,33 +1697,22 @@ const DisplayApp = (() => {
     let amountSize = 'clamp(0.98rem, 1.95vh, 1.5rem)';
     let noteSize = 'clamp(0.72rem, 1.25vh, 0.94rem)';
 
-    if (wingCount <= 4) {
-      cols = 1;
-      minH = 'clamp(124px, 21vh, 210px)';
-      padY = '1.8vh';
-      padX = '1.4vw';
-      gapY = '1.8vh';
-      nameSize = 'clamp(1.45rem, 3.4vh, 2.55rem)';
-      amountSize = 'clamp(1.4rem, 3.2vh, 2.4rem)';
-      noteSize = 'clamp(0.95rem, 1.9vh, 1.35rem)';
-    } else if (wingCount <= 8) {
-      cols = 1;
-      minH = 'clamp(96px, 15.2vh, 156px)';
-      padY = '1.3vh';
+    if (wingCount <= 6) {
+      minH = 'clamp(112px, 17vh, 175px)';
+      padY = '1.4vh';
       padX = '1.1vw';
-      gapY = '1.3vh';
-      nameSize = 'clamp(1.22rem, 2.65vh, 2.05rem)';
-      amountSize = 'clamp(1.18rem, 2.5vh, 1.95rem)';
-      noteSize = 'clamp(0.84rem, 1.6vh, 1.15rem)';
-    } else if (wingCount <= 14) {
-      cols = Math.min(baseCols, 2);
-      minH = 'clamp(82px, 12.2vh, 130px)';
-      padY = '1.05vh';
-      padX = '0.85vw';
-      gapY = '1.1vh';
-      nameSize = 'clamp(1.08rem, 2.25vh, 1.75rem)';
-      amountSize = 'clamp(1.05rem, 2.15vh, 1.65rem)';
-      noteSize = 'clamp(0.78rem, 1.4vh, 1.02rem)';
+      gapY = '1.4vh';
+      nameSize = 'clamp(1.28rem, 2.7vh, 2.1rem)';
+      amountSize = 'clamp(1.22rem, 2.55vh, 2rem)';
+      noteSize = 'clamp(0.86rem, 1.6vh, 1.18rem)';
+    } else if (wingCount <= 12) {
+      minH = 'clamp(92px, 13.8vh, 145px)';
+      padY = '1.15vh';
+      padX = '0.9vw';
+      gapY = '1.2vh';
+      nameSize = 'clamp(1.14rem, 2.35vh, 1.82rem)';
+      amountSize = 'clamp(1.1rem, 2.25vh, 1.72rem)';
+      noteSize = 'clamp(0.8rem, 1.45vh, 1.08rem)';
     }
 
     if (cols !== state.wingCols) {
@@ -2265,10 +2300,28 @@ const DisplayApp = (() => {
   /* ========================================================================
      Main Render Pipeline
      ======================================================================== */
-  function buildBrickHtml(item, rankNum) {
+  function getBrickTierClass(indexInWing, totalWingCount) {
+    if (totalWingCount <= 4) {
+      return 'tier-xl';
+    }
+    if (totalWingCount <= 8) {
+      return indexInWing === 0 ? 'tier-xl' : 'tier-lg';
+    }
+    if (totalWingCount <= 12) {
+      if (indexInWing === 0) return 'tier-xl';
+      if (indexInWing === 1) return 'tier-lg';
+      return '';
+    }
+    if (totalWingCount <= 16) {
+      return indexInWing === 0 ? 'tier-lg' : '';
+    }
+    return '';
+  }
+
+  function buildBrickHtml(item, rankNum, tierClass = '') {
     const noteHtml = item.note ? `<span class="brick-note">${escapeHtml(item.note)}</span>` : '';
     return `
-      <div class="donor-brick">
+      <div class="donor-brick ${tierClass}">
         <div class="brick-corners"></div>
         <div class="brick-rank-badge">#${rankNum}</div>
         <div class="brick-name">${escapeHtml(item.name)}</div>
@@ -2342,16 +2395,22 @@ const DisplayApp = (() => {
       state.lastRenderedHash = newHash;
 
       const rest = activePledgers.slice(1);
-      const splitIndex = Math.ceil(rest.length / 2);
-      const rightItems = rest.slice(0, splitIndex);
-      const leftItems = rest.slice(splitIndex);
+      const rightEntries = [];
+      const leftEntries = [];
 
-      dom.rightWingTrack.innerHTML = rightItems
-        .map((item, i) => buildBrickHtml(item, i + 2))
+      rest.forEach((item, idx) => {
+        const entry = { item, rank: idx + 2 };
+        if (idx % 2 === 0) rightEntries.push(entry);
+        else leftEntries.push(entry);
+      });
+
+      const totalWingCount = rest.length;
+      dom.rightWingTrack.innerHTML = rightEntries
+        .map((entry, idxInWing) => buildBrickHtml(entry.item, entry.rank, getBrickTierClass(idxInWing, totalWingCount)))
         .join('');
 
-      dom.leftWingTrack.innerHTML = leftItems
-        .map((item, i) => buildBrickHtml(item, splitIndex + i + 2))
+      dom.leftWingTrack.innerHTML = leftEntries
+        .map((entry, idxInWing) => buildBrickHtml(entry.item, entry.rank, getBrickTierClass(idxInWing, totalWingCount)))
         .join('');
     }
 
